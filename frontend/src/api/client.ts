@@ -1,5 +1,11 @@
 import type {
   AnomalyDetail,
+  RcaEvaluation,
+  RcaRun,
+  RecommendationSummary,
+  RootCauseDetail,
+  RootCausePage,
+  RootCauseQuery,
   ForecastPage,
   PredictionEvaluation,
   PredictionRun,
@@ -108,6 +114,18 @@ export const api = {
   forecasts: (datasetId: string, params: { limit: number; offset: number }, signal?: AbortSignal) =>
     getJson<ForecastPage>(`${ds(datasetId)}/forecasts?limit=${params.limit}&offset=${params.offset}`, signal),
   risk: (datasetId: string, signal?: AbortSignal) => getJson<RiskSeries>(`${ds(datasetId)}/risk`, signal),
+  rcaRun: (datasetId: string, signal?: AbortSignal) => getJson<RcaRun>(`${ds(datasetId)}/rca-run`, signal),
+  rootCauses: (datasetId: string, params: RootCauseQuery, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+    return getJson<RootCausePage>(`${ds(datasetId)}/root-causes?${qs}`, signal);
+  },
+  rootCause: (datasetId: string, incidentId: string, signal?: AbortSignal) =>
+    getJson<RootCauseDetail>(`${ds(datasetId)}/root-causes/${encodeURIComponent(incidentId)}`, signal),
+  recommendations: (datasetId: string, signal?: AbortSignal) =>
+    getJson<RecommendationSummary[]>(`${ds(datasetId)}/recommendations`, signal),
+  rcaEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<RcaEvaluation>(`${ds(datasetId)}/evaluation/rca`, signal),
   predictionEvaluation: (datasetId: string, signal?: AbortSignal) =>
     getJson<PredictionEvaluation>(`${ds(datasetId)}/evaluation/prediction`, signal),
 };

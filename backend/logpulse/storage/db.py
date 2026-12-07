@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from logpulse.domain.models import IngestStats
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Tables derived from events by analysis stages; cleared whenever a dataset is re-ingested.
 DERIVED_TABLES = (
@@ -28,6 +28,8 @@ DERIVED_TABLES = (
     "anomalies",
     "incidents",
     "forecasts",
+    "root_causes",
+    "recommendations",
 )
 
 _DDL = [
@@ -134,6 +136,26 @@ _DDL = [
         warning BOOLEAN NOT NULL,
         payload_json VARCHAR NOT NULL
     )""",
+    # v7: root-cause analyses (one per incident) and the recommendations that follow from them
+    """CREATE TABLE IF NOT EXISTS root_causes (
+        dataset_id VARCHAR NOT NULL,
+        incident_id VARCHAR NOT NULL,
+        start_ts TIMESTAMP NOT NULL,
+        severity VARCHAR NOT NULL,
+        explained BOOLEAN NOT NULL,
+        top_kind VARCHAR,
+        n_hypotheses BIGINT NOT NULL,
+        payload_json VARCHAR NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS recommendations (
+        dataset_id VARCHAR NOT NULL,
+        recommendation_id VARCHAR NOT NULL,
+        incident_id VARCHAR,
+        playbook_id VARCHAR,
+        kind VARCHAR NOT NULL,
+        priority VARCHAR NOT NULL,
+        payload_json VARCHAR NOT NULL
+    )""",
 ]
 
 
@@ -172,6 +194,7 @@ _MIGRATIONS: dict[int, list[str]] = {
     4: [],
     5: [],
     6: [],
+    7: [],
 }
 
 
@@ -271,3 +294,12 @@ def get_artifact[M: BaseModel](
     except duckdb.CatalogException:
         return None
     return model.model_validate_json(row[0]) if row else None
+
+
+def clear_rca(con: duckdb.DuckDBPyConnection, dataset_id: str) -> None:
+    """Drop root-cause results built on incidents that are about to change."""
+    con.execute("DELETE FROM root_causes WHERE dataset_id = ?", [dataset_id])
+    con.execute("DELETE FROM recommendations WHERE dataset_id = ?", [dataset_id])
+    con.execute(
+        "DELETE FROM artifacts WHERE dataset_id = ? AND kind IN ('rca_run', 'rca_evaluation')", [dataset_id]
+    )

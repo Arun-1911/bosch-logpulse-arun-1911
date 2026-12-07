@@ -1,0 +1,183 @@
+from dataclasses import replace
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from logpulse.analytics.pipeline import analyse_dataset
+from logpulse.api.app import create_app
+from logpulse.cli import app as cli
+from logpulse.config import get_settings
+from logpulse.correlation.pipeline import correlate_dataset
+from logpulse.detection.pipeline import detect_dataset
+from logpulse.domain.models import Recommendation, RootCauseAnalysis
+from logpulse.evaluation.rca import evaluate_rca
+from logpulse.ingest.openstack import LOG_FILES
+from logpulse.ingest.pipeline import ingest_dataset
+from logpulse.rca.config import DEFAULT
+from logpulse.rca.pipeline import analyse_dataset as rca_dataset
+from logpulse.storage import db
+from tests.synthetic import STARTS, build_lines, inst, write_bgl, write_openstack
+
+pytestmark = pytest.mark.integration
+GAP_BUILD = 200  # instance index of the build split across the normal1 / normal2 slices
+
+
+def add_split_build(raw):
+    """A build that starts at the end of normal1 and finishes in normal2, like 0f079bdd in the real data."""
+    t0 = STARTS[1] + timedelta(minutes=15)
+    extra = (STARTS[2] - t0).total_seconds() + 20
+    lines = build_lines(GAP_BUILD, t0, extra_boot=extra)
+    for name, keep in ((LOG_FILES[1], lambda t: t < STARTS[2]), (LOG_FILES[2], lambda t: t >= STARTS[2])):
+        path = raw / name
+        old = path.read_text(encoding="utf-8").splitlines()
+        new = sorted(old + [text for t, text in lines if keep(t)])
+        path.write_text("\n".join(new) + "\n", encoding="utf-8")
+
+
+def run_pipeline(settings, ds):
+    ingest_dataset(ds, settings)
+    analyse_dataset(ds, settings)
+    detect_dataset(ds, settings)
+    correlate_dataset(ds, settings)
+    return rca_dataset(ds, settings)
+
+
+@pytest.fixture
+def openstack(settings):
+    slow = write_openstack(settings.raw_dir / "openstack")
+    add_split_build(settings.raw_dir / "openstack")
+    return settings, slow, run_pipeline(settings, "openstack")
+
+
+@pytest.fixture
+def bgl(settings):
+    write_bgl(settings.raw_dir / "bgl", burst_hour=400)
+    return settings, run_pipeline(settings, "bgl")
+
+
+def _analyses(settings, ds):
+    with db.session(settings.db_path, read_only=True) as con:
+        rows = con.execute(
+            "SELECT payload_json FROM root_causes WHERE dataset_id = ? ORDER BY incident_id", [ds]
+        ).fetchall()
+    return [RootCauseAnalysis.model_validate_json(r[0]) for r in rows]
+
+
+def _recs(settings, ds):
+    with db.session(settings.db_path, read_only=True) as con:
+        rows = con.execute("SELECT payload_json FROM recommendations WHERE dataset_id = ?", [ds]).fetchall()
+    return [Recommendation.model_validate_json(r[0]) for r in rows]
+
+
+def _for(analyses, instance):
+    return next(a for a in analyses if any(e.ref == instance for h in a.hypotheses for e in h.evidence))
+
+
+def test_slow_builds_are_localised_to_the_boot_phase(openstack):
+    settings, slow, run = openstack
+    analyses = _analyses(settings, "openstack")
+    assert run.incidents == len(analyses) and run.config_hash == DEFAULT.config_hash
+    for unit in slow:
+        a = _for(analyses, unit)
+        top = a.hypotheses[0]
+        assert (top.kind, top.subject, top.support) == ("phase_delay", "boot", "strong")
+        rejected = {h.subject for h in a.considered if h.kind == "phase_delay"}
+        assert rejected == {"claim", "prepare", "spawn"}  # the other phases were checked and were normal
+        assert a.explained and a.caveats[0].startswith("Hypotheses are associations")
+
+
+def test_a_gap_in_collection_is_named_before_the_slow_phase(openstack):
+    settings, _, _ = openstack
+    a = _for(_analyses(settings, "openstack"), inst(GAP_BUILD))
+    top = a.hypotheses[0]
+    assert top.kind == "collection_gap" and top.metrics["gap_s"] > 14 * 3600
+    assert not any(h.kind == "phase_delay" for h in a.hypotheses)  # its boot time is not claimed as slow
+    recs = [r for r in _recs(settings, "openstack") if r.incident_id == a.incident_id]
+    assert recs[0].playbook_id == "GAP-1" and recs[0].priority == "high"
+    assert not any(r.playbook_id.startswith("OS-BOOT") for r in recs)
+
+
+def test_every_recommendation_cites_a_supported_hypothesis(openstack):
+    settings, _, run = openstack
+    hyps = {h.hypothesis_id: a for a in _analyses(settings, "openstack") for h in a.hypotheses}
+    recs = _recs(settings, "openstack")
+    assert recs and run.recommendations == len(recs)
+    for r in recs:
+        assert r.hypothesis_id in hyps and hyps[r.hypothesis_id].incident_id == r.incident_id
+        assert r.triggered_by[0].kind == "incident" and len(r.triggered_by) > 1
+        assert not any("n/a" in act for act in r.actions)
+    assert {"OS-BOOT-1", "OS-BOOT-2", "GAP-1"} <= set(run.playbook_hits)
+
+
+def test_openstack_evaluation_lists_labelled_instances_without_scoring(openstack):
+    settings, slow, _ = openstack
+    ev = evaluate_rca("openstack", settings)
+    assert ev.scores == [] and set(ev.checks) == set(slow)
+    assert all("boot phase overran" in text for text in ev.checks.values())
+    assert any("not the injected fault" in n for n in ev.notes)
+
+
+def test_bgl_points_at_the_labelled_failure_type(bgl):
+    settings, run = bgl
+    assert run.incidents > 0 and run.explained > 0
+    tlb = [h for a in _analyses(settings, "bgl") for h in a.hypotheses if "TLB" in h.detail]
+    assert tlb and all(h.component == "KERNEL" for h in tlb)
+    assert any(h.rank == 1 and h.location == "R02-M1-N0-C:J12-U11" for h in tlb)  # the burst's single node
+    assert "BGL-HW-1" in run.playbook_hits
+    ev = evaluate_rca("bgl", settings)
+    by = {s.method: s for s in ev.scores}
+    first = by["root-cause analysis, first-ranked hypothesis"]
+    assert first.incidents > 0 and first.hits.k > 0
+    assert len(ev.scores) == 4 and all(s.incidents == first.incidents for s in ev.scores)
+
+
+def test_recorrelating_clears_analyses_and_stale_config_is_refused(openstack):
+    settings, _, _ = openstack
+    with pytest.raises(LookupError, match="rerun: logpulse rca"):
+        evaluate_rca("openstack", settings, replace(DEFAULT, min_count=4))
+    correlate_dataset("openstack", settings)
+    with db.session(settings.db_path, read_only=True) as con:
+        assert db.first(con.execute("SELECT count(*) FROM root_causes"))[0] == 0
+        assert db.first(con.execute("SELECT count(*) FROM recommendations"))[0] == 0
+    with pytest.raises(LookupError, match="logpulse rca"):
+        evaluate_rca("openstack", settings)
+
+
+def test_api_serves_analyses_and_recommendations(openstack):
+    settings, slow, run = openstack
+    evaluate_rca("openstack", settings)
+    c = TestClient(create_app(settings))
+    assert c.get("/api/datasets/openstack/rca-run").json()["incidents"] == run.incidents
+    page = c.get("/api/datasets/openstack/root-causes", params={"kind": "phase_delay"}).json()
+    assert page["total"] >= 1 and all(i["hypotheses"][0]["kind"] == "phase_delay" for i in page["items"])
+    assert c.get("/api/datasets/openstack/root-causes", params={"explained": False}).status_code == 200
+    first = page["items"][0]["incident_id"]
+    detail = c.get(f"/api/datasets/openstack/root-causes/{first}").json()
+    assert detail["analysis"]["incident_id"] == first and detail["recommendations"]
+    summary = c.get("/api/datasets/openstack/recommendations").json()
+    assert summary[0]["priority"] == "high" and summary[0]["example"]["triggered_by"]
+    assert sum(s["incidents"] for s in summary) >= len({r.incident_id for r in _recs(settings, "openstack")})
+    assert c.get("/api/datasets/openstack/evaluation/rca").json()["checks"]
+    assert c.get("/api/datasets/openstack/root-causes/INC-9999").status_code == 404
+    assert c.get("/api/datasets/openstack/root-causes", params={"kind": "vibes"}).status_code == 422
+    assert c.get("/api/datasets/bgl/rca-run").status_code == 404
+
+
+def test_cli_rca_and_evaluate(settings, monkeypatch):
+    monkeypatch.setenv("LOGPULSE_DATA_DIR", str(settings.data_dir))
+    get_settings.cache_clear()
+    try:
+        runner = CliRunner()
+        write_openstack(settings.raw_dir / "openstack")
+        for cmd in (["ingest", "openstack"], ["analyse", "openstack"], ["detect", "openstack"]):
+            assert runner.invoke(cli, cmd).exit_code == 0
+        assert runner.invoke(cli, ["rca", "openstack"]).exit_code == 1  # incidents missing
+        assert runner.invoke(cli, ["correlate", "openstack"]).exit_code == 0
+        r = runner.invoke(cli, ["rca", "openstack"])
+        assert r.exit_code == 0 and "phase_delay" in r.output, r.output
+        r = runner.invoke(cli, ["evaluate-rca", "openstack"])
+        assert r.exit_code == 0 and "boot phase overran" in r.output, r.output
+    finally:
+        get_settings.cache_clear()

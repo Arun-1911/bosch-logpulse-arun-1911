@@ -6,20 +6,10 @@ import { ExplorePage } from "./pages/ExplorePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlannedPage } from "./pages/PlannedPage";
 import { PredictionPage } from "./pages/PredictionPage";
+import { RecommendationsPage } from "./pages/RecommendationsPage";
+import { RootCausePage } from "./pages/RootCausePage";
 
 const planned = [
-  {
-    path: "root-cause",
-    title: "Root cause",
-    phase: "Phase 4",
-    description: "Ranked root-cause hypotheses with evidence chains.",
-  },
-  {
-    path: "recommendations",
-    title: "Recommendations",
-    phase: "Phase 4",
-    description: "Evidence-linked preventive and corrective actions.",
-  },
   {
     path: "advisor",
     title: "AI advisor",
@@ -35,6 +25,8 @@ const nav = [
   { path: "/anomalies", title: "Anomalies" },
   { path: "/incidents", title: "Incidents & correlation" },
   { path: "/risk", title: "Prediction & risk" },
+  { path: "/root-cause", title: "Root cause" },
+  { path: "/recommendations", title: "Recommendations" },
   ...planned.map((p) => ({ path: `/${p.path}`, title: p.title })),
 ];
 
@@ -76,6 +68,8 @@ export function App() {
           <Route path="/anomalies" element={<AnomaliesPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/risk" element={<PredictionPage />} />
+          <Route path="/root-cause" element={<RootCausePage />} />
+          <Route path="/recommendations" element={<RecommendationsPage />} />
           {planned.map((p) => (
             <Route
               key={p.path}

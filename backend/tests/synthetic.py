@@ -74,9 +74,12 @@ BGL_PRECURSOR = "ciod: LOGIN chdir(/p/gb1/stella/RAPTOR/{n}) failed: Input/outpu
 BGL_FATAL = "data TLB error interrupt"
 
 
-def write_bgl(raw: Path, hours: int = 600, every: int = 15, seed: int = 11) -> list[int]:
+def write_bgl(
+    raw: Path, hours: int = 600, every: int = 15, seed: int = 11, burst_hour: int | None = None
+) -> list[int]:
     """Hourly BGL log. Every ``every`` hours a precursor line appears one hour before two hours of
-    alert-tagged FATAL lines. Returns the onset hours."""
+    alert-tagged FATAL lines. ``burst_hour`` adds a one-off burst of 300 alert-tagged TLB lines on one
+    node. Returns the onset hours."""
     import random
 
     from logpulse.ingest.bgl import LOG_FILE
@@ -104,6 +107,14 @@ def write_bgl(raw: Path, hours: int = 600, every: int = 15, seed: int = 11) -> l
         if h in fatal:
             for _ in range(3):
                 emit(h, rnd.randint(0, 59), "FATAL", BGL_FATAL, tag="KERNDTLB")
+        if h == burst_hour:
+            for _ in range(300):
+                t = t0 + timedelta(hours=h, minutes=rnd.randint(0, 59), seconds=rnd.randint(0, 59))
+                node = BGL_NODES[0]
+                lines.append(
+                    f"KERNDTLB {int(t.timestamp())} {t:%Y.%m.%d} {node} {t:%Y-%m-%d-%H.%M.%S}."
+                    f"{rnd.randint(0, 999999):06d} {node} RAS KERNEL FATAL {BGL_FATAL}"
+                )
     lines.sort(key=lambda x: x.split()[4])
     raw.mkdir(parents=True, exist_ok=True)
     (raw / LOG_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -50,5 +50,10 @@ if (-not $SkipData) {
     if ($LASTEXITCODE -ne 0) { throw "predict failed" }
     & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-prediction all
     if ($LASTEXITCODE -ne 0) { throw "evaluate-prediction failed" }
+    Write-Host "== Root cause =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" rca all
+    if ($LASTEXITCODE -ne 0) { throw "rca failed" }
+    & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-rca all
+    if ($LASTEXITCODE -ne 0) { throw "evaluate-rca failed" }
 }
 Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

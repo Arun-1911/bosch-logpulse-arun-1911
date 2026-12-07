@@ -300,6 +300,53 @@ def evaluate_prediction_cmd(
 
 
 @app.command()
+def rca(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Rank root-cause hypotheses for every incident and derive evidence-linked recommendations."""
+    from logpulse.rca.pipeline import analyse_dataset
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"analysing root causes for {ds} ...")
+        try:
+            get_spec(ds)
+            run = analyse_dataset(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        kinds = ", ".join(f"{k} {n}" for k, n in run.top_kinds.items()) or "none"
+        typer.echo(
+            f"  {run.incidents} incidents, {run.explained} explained (strong or moderate support); "
+            f"first-ranked: {kinds}"
+        )
+        typer.echo(
+            f"  {run.recommendations} recommendations from {len(run.playbook_hits)} playbook rules "
+            f"({run.duration_s}s, config {run.config_hash}, playbook {run.playbook_hash})"
+        )
+
+
+@app.command("evaluate-rca")
+def evaluate_rca_cmd(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Check root-cause hypotheses against labelled failure categories (BGL) or list them (OpenStack)."""
+    from logpulse.evaluation.rca import evaluate_rca
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            get_spec(ds)
+            ev = evaluate_rca(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}:")
+        for sc in ev.scores:
+            h = sc.hits
+            ci = f" [{h.ci95.low:.2f}-{h.ci95.high:.2f}]" if h.ci95 else ""
+            typer.echo(f"  {sc.method[:62]:62s} {h.k}/{h.n}{ci}")
+        for unit, text in ev.checks.items():
+            typer.echo(f"  {unit[:8]}: {text}")
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

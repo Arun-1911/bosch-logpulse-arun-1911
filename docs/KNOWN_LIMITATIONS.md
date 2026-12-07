@@ -50,5 +50,13 @@ This list is kept current as the project progresses.
 - **OpenStack early warning rests on 5 slow builds** (4 labelled). It shows warnings precede the outcome by about 16–21 s; it cannot show the method generalises. The one false warning (0f079bdd on normal1) is the collection-gap artefact noted under Detection.
 - **No OpenStack precursor screen.** With 5 positive builds a template-level test has no statistical power.
 
+## Root cause and recommendations
+- **Below simple baselines on BGL.** The first-ranked hypothesis points at the labelled alert category in 22/96 incidents; the most frequent ERROR/CRITICAL template does so in 50/96. The ranking rewards surprise (rare templates logged unusually often), while BGL labels follow severity. Re-ranking on the labels would tune on them, so it was not done.
+- **OpenStack causes cannot be verified.** The labels name 4 anomalous instances, not the injected fault. The analysis localises all of them to the boot phase (image creation and domain start), which is consistent but unconfirmed.
+- **p-values are approximations, not calibrated.** Template tests use the burst detector's negative binomial / Poisson tail with a Bonferroni factor; phase delays use a normal tail of a robust z. Very large bursts saturate at the 1e-300 floor, where ties are broken by time. `weight` is a share of the ranking score, not a probability of being the cause.
+- **Associations, not causes.** A hypothesis says what was unusual around the incident compared with earlier data. Templates that co-occur with the real cause rank alongside it.
+- **The playbook is hand-written.** 15 rules matched on hypothesis kind and keywords in template text. The wording is general operations guidance written for LogPulse, not vendor runbooks; one keyword revision (recorded in `REVISIONS`) fixed over-matching found while reading results, and it changed no ranking.
+- **Retrospective per incident.** Analyses use the whole incident window, so they are available after the incident's last member, not at first alert.
+
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.

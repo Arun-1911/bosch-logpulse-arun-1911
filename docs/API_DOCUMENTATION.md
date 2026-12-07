@@ -94,12 +94,21 @@ Anomaly ids are `"{detector}:{unit}"`, e.g. `lifecycle_phase_timing:544fd51c-…
 | `GET /api/datasets/{id}/risk` | `RiskSeries` | The warning threshold and one point per scored hour (`issued_at`, `risk_index`, `warning`). Empty for OpenStack |
 | `GET /api/datasets/{id}/evaluation/prediction` | `PredictionEvaluation` | One `LeadTimeScore` per method, threshold, target (`labels` or `derived_target`) and segment: warnings, precision and recall (95 % Clopper–Pearson), base rate, lift, warnings per day, median lead time and quartiles; notes on how events and lead are defined. `404` until `logpulse evaluate-prediction` has run |
 
+### Root cause and recommendations (Phase 4a)
+`404` with the command to run until `logpulse rca <id>` has run (rerunning `detect` or `correlate` clears the analyses); `503` without a database. p-values are approximate tail probabilities used to rank and grade support, and `weight` is a share of the ranking score: **neither is the probability that a hypothesis is the cause**.
+
+| Endpoint | Response model | What it returns |
+|---|---|---|
+| `GET /api/datasets/{id}/rca-run` | `RcaRun` | Method in words, configuration and its hash, playbook hash, the correlation config it analysed, incidents analysed and explained (strong or moderate support), first-ranked kinds, recommendation count, hits per playbook rule, notes |
+| `GET /api/datasets/{id}/root-causes` | `RootCausePage` | One `RootCauseAnalysis` per incident, by severity then time. Query: `explained` (bool), `kind` (first-ranked hypothesis kind: `collection_gap`, `phase_delay`, `unusual_template`, `new_template`, `contention`, `sequence_deviation`; anything else is `422`), `limit` 1–500, `offset`. Each analysis has a summary, ranked `hypotheses` (kind, statement, subject, component, location, support, adjusted p, score = −log10 p, weight, first seen, `earliest`, metrics, evidence, caveat), `considered` (tested and not supported), templates tested, baseline bins and caveats |
+| `GET /api/datasets/{id}/root-causes/{incident_id}` | `RootCauseDetail` | The analysis plus its recommendations. `404` for an unknown incident |
+| `GET /api/datasets/{id}/recommendations` | `RecommendationSummary[]` | One entry per playbook rule: title, kind (preventive / corrective), rationale, highest priority, number of incidents, up to 20 incident ids and the highest-priority `Recommendation` in full (actions, `triggered_by` evidence starting with the incident, `incident_id`, `hypothesis_id`, `playbook_id`, `priority`, `matched_on`) |
+| `GET /api/datasets/{id}/evaluation/rca` | `RcaEvaluation` | BGL: `RcaScore` per method (first-ranked, any of top 3, two baselines): incidents scored and hits with 95 % Clopper–Pearson. OpenStack: `checks` (labelled instance → first-ranked hypothesis of its incident; not scored, as the fault is undocumented). Notes. `404` until `logpulse evaluate-rca` has run, or if the analysis was rerun with another config |
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/rca/{iid}` | 4 | Ranked root-cause hypotheses |
-| `GET /api/datasets/{id}/recommendations` | 4 | Evidence-linked recommendations |
 | `GET /api/datasets/{id}/evaluation` | 3–5 | Metrics with confidence intervals |
 | `POST /api/advisor/ask` | 4 | Natural-language questions answered from stored results, with citations |

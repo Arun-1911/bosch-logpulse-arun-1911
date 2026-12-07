@@ -23,6 +23,8 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `detection/`: label-free detectors (`config.py` holds every threshold, hashed; record any change in `REVISIONS`), lifecycle and window detectors, read queries
   - `correlation/`: incidents from linked anomalies (`engine.py` pure rules; `config.py` hashed, reasons in `NOTES`) and per-incident evidence graphs
   - `prediction/`: label-free forecasting (`forecast.py` pure: hourly grid, onset target, rolling-origin model, risk percentile, precursor screen; `config.py` hashed). Forecasts train only on outcomes observed before the origin; a prefix-invariance test guards this
+  - `rca/`: per-incident hypotheses tested against earlier data (`engine.py` pure tests and ranking; `config.py` hashed, reasons in `NOTES`)
+  - `recommend/`: declared playbook (`playbook.py`, hashed; record wording changes in `REVISIONS`) and evidence-citing recommendations
   - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy, detection P1/P2, incident precision and coverage, forecast precision/recall/lift/lead)
   - `storage/db.py`: DuckDB schema, versioned; derived tables are cleared on re-ingest
   - `api/`: FastAPI with read-only DB access
@@ -34,7 +36,7 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
 - Lint: `.venv\Scripts\ruff check logpulse tests`
 - Frontend: `cd frontend; npm test; npm run typecheck; npm run build`
 - Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
-- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`, `logpulse correlate all`, `logpulse evaluate-correlation all`, `logpulse predict all`, `logpulse evaluate-prediction all`
+- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`, `logpulse correlate all`, `logpulse evaluate-correlation all`, `logpulse predict all`, `logpulse evaluate-prediction all`, `logpulse rca all`, `logpulse evaluate-rca all`
 - Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
 
 ## Conventions
