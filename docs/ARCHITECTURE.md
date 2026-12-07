@@ -30,16 +30,16 @@ flowchart LR
     TM[templates<br/>online Drain ✅]
     AN[analytics<br/>exploratory stats ✅]
     DET[detection<br/>timing · sequence · bursts · new templates ✅]
-    COR[correlation<br/>incidents + evidence graph ⏳]
+    COR[correlation<br/>incidents + evidence graph ✅]
     PRED[prediction<br/>early warning · precursors · risk ⏳]
     RCA[rca<br/>ranked hypotheses ⏳]
     REC[recommend<br/>evidence-linked actions ⏳]
-    EV[evaluation<br/>only module that reads labels 🟡 templates, detection]
+    EV[evaluation<br/>only module that reads labels 🟡 templates, detection, correlation]
     ST[(storage: DuckDB ✅)]
-    API[api: FastAPI ✅ health, datasets, analytics, anomalies]
+    API[api: FastAPI ✅ health, datasets, analytics, anomalies, incidents]
     ADV[advisor<br/>tool-using agent + offline mode ⏳]
   end
-  UI[frontend: React SPA ✅ overview, datasets, explore, anomalies]
+  UI[frontend: React SPA ✅ overview, datasets, explore, anomalies, incidents]
 
   Z --> DS --> IN --> ST
   ST --> TM --> DET --> COR --> PRED --> RCA --> REC --> ST
@@ -60,11 +60,12 @@ flowchart LR
 | `templates` | Drain3 mining with a declared, hashed configuration per dataset; per-event template ids assigned online in `event_seq` order | domain, storage | ✅ |
 | `analytics` | Volume per bin, distributions, sessions, gaps, template concentration; read queries shared with the API | domain, storage, templates | ✅ |
 | `detection` | Label-free detectors replayed in time order (`config.py` declares and hashes every threshold; `robust.py` median/MAD thresholds with an expanding baseline; `lifecycle.py` VM build phases; `windows.py` per-bin template counts); writes `anomalies` and a `detection_run` artifact | domain, storage, templates | ✅ |
-| `correlation`, `prediction`, `rca`, `recommend` | Analysis pipeline stages | domain, storage | ⏳ |
-| `evaluation` | Metrics against ground truth and reference annotations; the **only** reader of the `ground_truth` table and annotation files | all | 🟡 template accuracy and detection metrics done |
+| `correlation` | Groups stored anomalies into incidents (`config.py` declared and hashed; `context.py` reads each anomaly's sessions, requests, templates and BGL locations from events; `engine.py` pure link rules and union-find; `graph.py` per-incident evidence graph); writes `incidents` and a `correlation_run` artifact | domain, storage, detection | ✅ |
+| `prediction`, `rca`, `recommend` | Analysis pipeline stages | domain, storage | ⏳ |
+| `evaluation` | Metrics against ground truth and reference annotations; the **only** reader of the `ground_truth` table and annotation files | all | 🟡 template accuracy, detection and incident metrics done |
 | `advisor` | Typed read-only tools over stored results; LLM mode and offline mode | storage, domain | ⏳ |
-| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion, analytics, anomalies) |
-| `cli` | `fetch`, `init-db`, `ingest`, `analyse`, `fetch-annotations`, `evaluate-templates`, `detect`, `evaluate-detection`, `serve`, `datasets` | everything | ✅ |
+| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion, analytics, anomalies, incidents) |
+| `cli` | `fetch`, `init-db`, `ingest`, `analyse`, `fetch-annotations`, `evaluate-templates`, `detect`, `evaluate-detection`, `correlate`, `evaluate-correlation`, `serve`, `datasets` | everything | ✅ |
 
 **Dependencies point one way.** The domain layer imports nothing from LogPulse. Analysis modules never import the API or the frontend.
 
@@ -119,13 +120,14 @@ erDiagram
 
 **Labels live in their own table.** Detectors never read `ground_truth`. This is the main structural control against label leakage.
 
-Version 4 added `anomalies` (one row per finding: detector, unit, span, `detected_at`, score, threshold, severity, and the full validated `Anomaly` as JSON). Analysis-result tables (incidents, evidence edges, predictions, recommendations, evaluation runs) are added as each phase lands. Version 3 added `event_templates` (template id per event), `templates` (text, counts, first/last seen, level mix), `volume` (counts per bin and level) and `artifacts` (validated JSON results such as the overview and evaluation). Re-ingesting a dataset clears all of its derived rows. Version 2 added `record_seq` and `parse_status`; opening a v1 database migrates it (stored data is cleared and must be re-ingested).
+Version 5 added `incidents` (one row per incident with its validated `Incident` and `EvidenceGraph` as JSON; rerunning detection clears it). Version 4 added `anomalies` (one row per finding: detector, unit, span, `detected_at`, score, threshold, severity, and the full validated `Anomaly` as JSON). Analysis-result tables (incidents, evidence edges, predictions, recommendations, evaluation runs) are added as each phase lands. Version 3 added `event_templates` (template id per event), `templates` (text, counts, first/last seen, level mix), `volume` (counts per bin and level) and `artifacts` (validated JSON results such as the overview and evaluation). Re-ingesting a dataset clears all of its derived rows. Version 2 added `record_seq` and `parse_status`; opening a v1 database migrates it (stored data is cleared and must be re-ingested).
 
 ## 4. Data flow and evaluation protocol
 1. **Fetch:** `logpulse fetch` downloads the archive (resuming with HTTP Range), verifies size and the official MD5, extracts only the expected files, and writes `PROVENANCE.json` with SHA-256 for each file.
 2. **Ingest** (`logpulse ingest`): a dataset parser turns raw files into the event table and ground truth, then `validate_output` checks it. `storage.replace_dataset` swaps the dataset's rows atomically, in one transaction.
 3. **Analyse** (`logpulse analyse`, then later stages): templates are mined online in `event_seq` order, and each event keeps the template id it got on arrival, so the id uses no later data (tested). Analysis stages run in **global time order**. Baselines at time *t* use only data from before *t*: expanding window, templates mined online, thresholds fixed in advance or set during warm-up. See [DATASET_COMPARISON.md §9](DATASET_COMPARISON.md).
    Detection (`logpulse detect`) follows the same rule. Each OpenStack VM build phase is compared with a median/MAD threshold computed only from phases that *finished* before this one started, after a warm-up of 50 completed builds; an alert fires at the moment the phase overruns, so it can precede the build's end. Window detectors use only earlier bins. A test removes every event after time *t* and checks that the alerts before *t* do not change.
+   Correlation (`logpulse correlate`) links anomalies that share a VM session or request id, or that lie within one analysis bin of each other *and* share a template, a BGL rack-midplane or, for VM builds, the logging service. Time alone never links. Request ids seen in more than 5 VM sessions are context ids, not requests, and are ignored. Incidents are the connected groups; this grouping is retrospective (an incident lists all members over the whole replay), and `detected_at` is the first member's alert.
 4. **Evaluate:** the only step that joins findings to labels. It writes metrics with confidence intervals, plus the configuration hash and cut-off times.
 5. **Serve:** FastAPI reads DuckDB in read-only mode. The SPA and the advisor use the same endpoints and tools.
 

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from logpulse import __version__
-from logpulse.api.routes import analytics, datasets, detection, health
+from logpulse.api.routes import analytics, correlation, datasets, detection, health
 from logpulse.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
@@ -47,4 +47,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(datasets.router, prefix="/api")
     app.include_router(analytics.router, prefix="/api")
     app.include_router(detection.router, prefix="/api")
+    app.include_router(correlation.router, prefix="/api")
     return app

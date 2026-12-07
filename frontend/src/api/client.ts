@@ -1,5 +1,10 @@
 import type {
   AnomalyDetail,
+  CorrelationEvaluation,
+  CorrelationRun,
+  IncidentDetail,
+  IncidentPage,
+  IncidentQuery,
   AnomalyPage,
   AnomalyQuery,
   DatasetInfo,
@@ -83,6 +88,17 @@ export const api = {
     getJson<AnomalyDetail>(`${ds(datasetId)}/anomalies/${encodeURIComponent(anomalyId)}`, signal),
   detectionEvaluation: (datasetId: string, signal?: AbortSignal) =>
     getJson<DetectionEvaluation>(`${ds(datasetId)}/evaluation/detection`, signal),
+  correlationRun: (datasetId: string, signal?: AbortSignal) =>
+    getJson<CorrelationRun>(`${ds(datasetId)}/correlation-run`, signal),
+  incidents: (datasetId: string, params: IncidentQuery, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+    return getJson<IncidentPage>(`${ds(datasetId)}/incidents?${qs}`, signal);
+  },
+  incident: (datasetId: string, incidentId: string, signal?: AbortSignal) =>
+    getJson<IncidentDetail>(`${ds(datasetId)}/incidents/${encodeURIComponent(incidentId)}`, signal),
+  correlationEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<CorrelationEvaluation>(`${ds(datasetId)}/evaluation/correlation`, signal),
 };
 
 function ds(datasetId: string): string {

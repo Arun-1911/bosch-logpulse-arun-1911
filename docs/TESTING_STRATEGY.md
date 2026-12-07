@@ -51,6 +51,12 @@
 | Evaluation refuses results from another detection config | `test_evaluation_refuses_a_stale_run` | ✅ |
 | Unlabelled segments reported as alert rates, not precision | `test_score_units_keeps_unlabelled_segments_unscored`, `test_evaluation_p1_p2_and_baseline` | ✅ |
 | Anomaly API filters, 404 / 422, detail evidence | `test_api_serves_anomalies_and_metrics`, `AnomaliesPage.test.tsx` | ✅ |
+| Every incident cites evidence and explains its links | `test_every_incident_cites_evidence_and_explains_itself` | ✅ |
+| Time alone never links anomalies; link rules | `tests/unit/test_correlation_engine.py` (8 cases, incl. sweep vs brute force) | ✅ |
+| Hub request ids excluded | `test_shared_context_request_is_excluded_as_a_hub` | ✅ |
+| Re-detection clears stale incidents | `test_redetecting_clears_stale_incidents` | ✅ |
+| Correlation code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `correlation`) | ✅ |
+| Incident API filters, 404 / 422, graph integrity | `test_api_serves_incidents_and_graphs`, `IncidentsPage.test.tsx` | ✅ |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
@@ -89,6 +95,18 @@ Normal slices (no labels): phase timing raised 1 alert in 556 builds on normal1 
 
 **The ERROR baseline beats the label-free detectors on BGL.** Every BGL alert window contains an ERROR/CRITICAL line (recall 635/635), so logger severity already carries most of the label signal. The detectors add value only as unsupervised signals, not as a better classifier here.
 
+## Correlation (Phase 3d, measured 2026-12-07)
+Correlation config `4bf4875c9682` on detection config `6b392036acbf`. Baseline (ERROR/CRITICAL) findings are not grouped.
+
+| Dataset / segment | Anomalies | Incidents | Incidents matching a label | Labelled positives covered |
+|---|---|---|---|---|
+| OpenStack abnormal | 12 | 5 | 3/5 = 0.60 [0.15–0.95] | 4/4 instances = 1.00 [0.40–1.00], in 3 incidents |
+| OpenStack normal1 (no labels) | 5 | 4 | – | – |
+| OpenStack normal2 (no labels) | 0 | 0 | – | – |
+| BGL | 191 | 152 | 96/152 = 0.63 [0.55–0.71] | 95/512 episodes = 0.19 [0.15–0.22] |
+
+On OpenStack, labelled builds 544fd51c and ae651dff share an incident (overlapping spans on the same compute service). Labelled a445709b is grouped with d7d68893, the unlabelled slow build (40 s apart), so that incident mixes a labelled and an unverified build. Labelled 1643649d started 82 s after the previous build ended and stays alone. One request id appears in 2,066 VM sessions and was excluded; every other request id links exactly one VM to its nova-api line, which the evidence graph shows. On BGL, incident precision (0.63) is close to window-level precision (0.60) and incidents cover one more episode than the anomalies alone (95 vs 94).
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -109,3 +127,4 @@ Or run each part on its own:
 | 2026-12-07 (Phase 3c, local) | 115 passed, 0 failed, incl. 4 real-data tests; ruff clean | 94 % of `logpulse` | 20 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3b) | Run 47807071579 on `develop` (and 47807071552 on `feature/analytics`): backend and frontend jobs green. Real-data tests skip in CI (no raw data or annotations). | – | – | – |
 | 2026-12-07 (GitHub CI, Phase 3c) | Run 47811777739 on `develop` (and 47811764800 on `feature/anomaly-detection`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
+| 2026-12-07 (Phase 3d, local) | 130 passed, 0 failed, incl. 4 real-data tests; ruff clean | 93 % of `logpulse` | 26 passed; typecheck clean | Vite production build OK |

@@ -88,6 +88,15 @@ class Anomaly(_Model):
     evidence: list[EvidenceRef]
 
 
+class CorrelationLink(_Model):
+    """One reason two anomalies were grouped. Correlation, not causation."""
+
+    source: str = Field(description="anomaly id")
+    target: str = Field(description="anomaly id")
+    basis: list[str] = Field(description="same_session, same_request, shared_template, shared_location, ...")
+    note: str = ""
+
+
 class Incident(_Model):
     incident_id: str
     dataset_id: str
@@ -101,6 +110,8 @@ class Incident(_Model):
     components: list[str] = []
     correlation_basis: list[str] = Field(description="e.g. same_session, same_request, temporal_proximity")
     evidence: list[EvidenceRef]
+    detected_at: datetime | None = Field(default=None, description="earliest detection time of any member")
+    links: list[CorrelationLink] = Field(default_factory=list, description="why members were grouped")
 
 
 class RiskAssessment(_Model):
@@ -371,4 +382,89 @@ class DetectionEvaluation(_Model):
     scores: list[DetectorScore]
     labelled_units: list[LabelledUnit]
     unlabelled_findings: list[UnlabelledFinding]
+    notes: list[str]
+
+
+# --- Phase 3d: correlation and evidence graph -------------------------------------------------
+
+
+class GraphNode(_Model):
+    id: str = Field(description="'{kind}:{ref}', unique within the graph")
+    kind: Literal["incident", "anomaly", "session", "request", "template", "event", "location"]
+    label: str
+    detail: str = ""
+
+
+class GraphEdge(_Model):
+    source: str
+    target: str
+    relation: Literal[
+        "contains",
+        "about",
+        "evidenced_by",
+        "involves",
+        "located_on",
+        "uses_request",
+        "logged_by",
+        "correlated_with",
+    ]
+    basis: list[str] = Field(default_factory=list, description="for correlated_with: why")
+    note: str = ""
+
+
+class EvidenceGraph(_Model):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    truncated: bool = Field(description="True if node caps dropped some evidence")
+    caveat: str
+
+
+class IncidentPage(_Model):
+    total: int
+    items: list[Incident]
+
+
+class IncidentDetail(_Model):
+    incident: Incident
+    anomalies: list[Anomaly]
+    graph: EvidenceGraph
+
+
+class CorrelationRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    detection_config_hash: str
+    method: str
+    anomalies_grouped: int
+    baseline_anomalies_excluded: int
+    incidents: int
+    multi_anomaly_incidents: int
+    basis_counts: dict[str, int] = Field(description="links per basis")
+    hub_keys_excluded: dict[str, int] = Field(description="request ids shared by too many sessions -> count")
+    duration_s: float
+
+
+class IncidentScore(_Model):
+    segment: str
+    labelled: bool
+    anomalies: int
+    incidents: int
+    reduction: float | None = Field(description="anomalies per incident")
+    incident_precision: Rate | None = Field(description="incidents that touch a labelled positive")
+    positive_coverage: Rate | None = Field(
+        description="labelled positives (units or episodes) inside an incident"
+    )
+    incidents_per_covered_positive: float | None = None
+
+
+class CorrelationEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    correlation_config_hash: str
+    scores: list[IncidentScore]
+    positive_incidents: dict[str, str | None] = Field(
+        default_factory=dict, description="labelled unit -> incident containing it (OpenStack)"
+    )
     notes: list[str]
