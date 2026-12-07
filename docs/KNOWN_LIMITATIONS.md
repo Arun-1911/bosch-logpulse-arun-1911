@@ -16,7 +16,13 @@ This list is kept current as the project progresses.
 ## Engineering
 - **Docker is not available** on the development machine. The supported path is the native setup scripts. No container setup is claimed to work.
 - **The AI advisor's LLM mode needs `ANTHROPIC_API_KEY`.** Without it, the advisor uses its offline deterministic mode (Phase 4).
-- **Drain3 0.9.11 is an older package.** If it misbehaves on Python 3.13, an in-house Drain implementation will replace it.
+- **Drain3 0.9.11 is patched in one place.** Its similarity never counts a masked token against a template `<*>`, so mostly-masked messages each opened a new cluster (about 2,000 single-use BGL templates). `MaskAwareDrain` counts that case as a match; everything else is stock Drain3.
+
+## Templates
+- **Some distinct event types share a template.** Drain merges messages that differ in one word: OpenStack "Took N seconds to spawn/destroy" (43 of the 2k lines), BGL "program interrupt: …" variants and others (all remaining BGL errors are merges). Later phases that need the verb extract it explicitly.
+- **The OpenStack configuration was chosen with the 2k sample in view** (instance prefix removed, depth 5), so its 0.979 GA is optimistic. BGL's configuration was not tuned on the sample.
+- **The 2k samples cover only the start of each log** (BGL's first 2,000 lines; OpenStack's first lines of `normal1`). Accuracy on later periods is not measured. The two annotation sets group lines identically; they differ only in template text.
+- **Template text keeps generalising.** The stored id is causal, but the displayed text is the cluster's final form, which may include later variation.
 
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.

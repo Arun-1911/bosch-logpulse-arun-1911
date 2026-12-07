@@ -29,5 +29,11 @@ if (-not $SkipData) {
     Write-Host "== Ingest (parse raw logs into DuckDB) =="
     & "$root\backend\.venv\Scripts\logpulse.exe" ingest all
     if ($LASTEXITCODE -ne 0) { throw "ingest failed" }
+    Write-Host "== Templates and analytics =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" analyse all
+    if ($LASTEXITCODE -ne 0) { throw "analyse failed" }
+    & "$root\backend\.venv\Scripts\logpulse.exe" fetch-annotations all
+    if ($LASTEXITCODE -eq 0) { & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-templates all }
+    else { Write-Host "Template annotations not downloaded; accuracy check skipped." }
 }
 Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

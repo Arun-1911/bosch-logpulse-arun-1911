@@ -75,6 +75,28 @@ There are **no** separate CPU, memory or metrics streams.
 - No request or session IDs, so correlation uses location hierarchy and time.
 - Bursty: the top 3 days hold 64 % of all alerts.
 
+## Template annotations (used only to check template mining)
+`logpulse fetch-annotations` downloads the LogHub 2k structured samples into `data/annotations/<id>/`, pinned to a commit and MD5-verified, with a `PROVENANCE.json`:
+- `loghub`: original annotations, logpai/loghub @ `dd61d09`.
+- `corrected`: re-annotated set from logpai/logparser @ `d9d4180` (`loghub_2k_corrected`, Khan et al., ICSE 2022).
+
+These assign each of 2,000 sampled lines to an event template. They are **not anomaly labels**.
+
+## Templates and exploration (Phase 3b)
+
+| Measure | OpenStack | BGL |
+|---|---|---|
+| Events mined (record heads, `parse_status = ok`) | 207,636 | 4,747,953 |
+| Templates | 47 | 392 |
+| Templates covering 90 % of events | 28 | 33 |
+| Templates seen once | 0 | 24 |
+| Mining time (dev laptop) | about 5 s | about 85–90 s |
+| Hourly or per-minute bins with events | 1,772 of 3,864 (60 s) | 3,618 of 5,153 (1 h) |
+| Largest gap | 26.1 h (abnormal → normal1) | 49.0 h (2005-07-31 → 08-02) |
+| ERROR + CRITICAL share (logger severity) | < 0.01 % (12 lines) | 20.8 % (FATAL maps to CRITICAL) |
+
+OpenStack sessions: 2,069 VM instances (median 25 events, median lifetime about 44 s); 90,406 request IDs (median 1 line).
+
 ## Verified at ingestion (Phase 3a, schema v2)
 Every line becomes one row in `events`. `record_seq` points at the first line of a multi-line record, and `parse_status` is `ok`, `continuation`, `malformed` or `empty`. `logpulse ingest` prints the statistics, which are also served at `/api/datasets/{id}/ingestion`.
 

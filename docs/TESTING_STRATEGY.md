@@ -40,8 +40,23 @@
 | BGL label column never reaches events | `test_labels_go_to_ground_truth_only`, `test_ingest_stores_events_and_ground_truth_separately` | ✅ |
 | Schema v1 database migrated | `test_v1_database_is_migrated` | ✅ |
 | Large input (4.7 M BGL lines) | `test_bgl_full`: parse + validate in about 31 s on the dev laptop; memory not yet measured | 🟡 |
-| No future data in features (leakage guard) | Detection tests | ⏳ Phase 3 |
+| Template ids use no later events (causal) | `test_assignment_is_causal` | ✅ |
+| Analytics, templates and API never mention `ground_truth` | `test_analysis_code_never_reads_labels` | ✅ |
+| Re-ingest clears stale derived results | `test_reingest_clears_derived_tables` | ✅ |
+| Annotation download verified (MD5) | `test_fetch_annotations_verifies_md5` | ✅ |
+| Template accuracy regression on real 2k annotations | `test_template_accuracy_on_2k_annotations` | ✅ |
+| No future data in detection features (leakage guard) | Detection tests | ⏳ Phase 3c |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
+
+## Template accuracy (Phase 3b, measured 2026-12-07)
+Grouping accuracy (GA) and F1 grouping accuracy (FGA) against the LogHub 2k annotations. Results are identical for the original and the corrected annotation sets, and for the isolated 2k run and the full-run ids on the same lines. All 2,000 annotated lines of each dataset matched a stored event on timestamp + message.
+
+| Dataset | Config | GA | FGA | Reference / predicted / exact groups | Reference points |
+|---|---|---|---|---|---|
+| OpenStack | `logpulse-openstack-v1` | 0.979 | 0.965 | 43 / 42 / 41 | Same sample with published logparser Drain settings: GA 0.733, FGA 0.117; Drain3 defaults: GA 0.309 |
+| BGL | `logpulse-bgl-v1` | 0.969 | 0.844 | 120 / 105 / 95 | Published Drain settings: GA 0.963, FGA 0.833; Drain3 defaults: GA 0.969, FGA 0.844 |
+
+How each configuration was chosen is stored with the result and shown in the UI (OpenStack was adjusted with the sample in view, so its scores are optimistic).
 
 ## Running the tests
 ```powershell
@@ -59,3 +74,4 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 2) | Run 47798325432 on `develop`: backend job and frontend job both green (Ubuntu, Python 3.13, Node 24). The first run failed on a Linux-only packaging error, fixed in 03b097b. | – | – | – |
 | 2026-12-07 (Phase 3a, local) | 78 passed, 0 failed, incl. 2 real-data tests (OpenStack 1.4 s, BGL 31 s); ruff clean | 94 % of `logpulse` | 7 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3a) | Run 47801487636 on `develop` (and 47801487212 on `feature/ingestion`): backend and frontend jobs green. CI has no raw data, so the 2 real-data tests are skipped there. | – | – | – |
+| 2026-12-07 (Phase 3b, local) | 101 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 14 passed; typecheck clean | Vite production build OK |

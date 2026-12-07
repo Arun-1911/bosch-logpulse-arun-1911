@@ -84,6 +84,66 @@ def ingest(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] 
         )
 
 
+@app.command("fetch-annotations")
+def fetch_annotations_cmd(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+) -> None:
+    """Download the LogHub 2k template annotations (pinned commits, MD5-verified)."""
+    from logpulse.datasets.annotations import fetch_annotations
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            out = fetch_annotations(ds, s)
+        except (FetchError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}: annotations ok -> {out}")
+
+
+@app.command()
+def analyse(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Mine templates (online, in event order) and compute exploratory analytics."""
+    from logpulse.analytics.pipeline import analyse_dataset
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"analysing {ds} ...")
+        try:
+            get_spec(ds)
+            run, ov = analyse_dataset(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(
+            f"  {run.events_mined:,} events -> {run.template_count:,} templates ({run.config_name}, "
+            f"{run.duration_s}s) | {ov.templates_for_90pct} templates cover 90% | "
+            f"{ov.singleton_templates} seen once | error share {ov.error_share:.2%}"
+        )
+
+
+@app.command("evaluate-templates")
+def evaluate_templates_cmd(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+) -> None:
+    """Score template grouping against the LogHub 2k annotations (GA and FGA)."""
+    from logpulse.evaluation.templates import evaluate_templates
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            ev = evaluate_templates(ds, s)
+        except (FileNotFoundError, LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}: {ev.matched_lines}/{ev.annotated_lines} annotated lines matched stored events")
+        for r in ev.results:
+            typer.echo(
+                f"  {r.variant:9s} {r.mode:8s} GA {r.ga:.3f}  FGA {r.fga:.3f}  "
+                f"(groups: reference {r.reference_groups}, predicted {r.predicted_groups})"
+            )
+
+
 @app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,

@@ -119,3 +119,154 @@ class Recommendation(_Model):
     triggered_by: list[EvidenceRef] = Field(
         min_length=1, description="every recommendation must cite evidence"
     )
+
+
+# --- Phase 3b: templates and exploratory analytics -------------------------------------------
+
+
+class TemplateInfo(_Model):
+    template_id: str = Field(description="Drain cluster joined at arrival, e.g. 'T12'; stable per run")
+    template: str = Field(description="final mined template text ('<*>' marks a parameter)")
+    event_count: int
+    share: float = Field(description="fraction of mined events with this template")
+    first_seen_seq: int = Field(description="event_seq of the first event with this template")
+    first_ts: datetime | None = None
+    last_ts: datetime | None = None
+    levels: dict[str, int] = Field(default_factory=dict, description="events per normalised level")
+
+
+class TemplatePage(_Model):
+    total: int
+    items: list[TemplateInfo]
+
+
+class EventSample(_Model):
+    event_seq: int
+    ts: datetime | None
+    level: str | None
+    component: str | None
+    source_file: str
+    line_no: int
+    message: str | None
+
+
+class TemplateDetail(_Model):
+    template: TemplateInfo
+    samples: list[EventSample] = Field(description="first events with this template, in time order")
+    evidence: list[EvidenceRef]
+
+
+class TemplateMiningRun(_Model):
+    dataset_id: str
+    config_name: str
+    config_hash: str
+    config: dict
+    events_mined: int = Field(description="record heads with parse_status 'ok'")
+    events_skipped: int = Field(description="continuation, malformed and empty lines (no template)")
+    template_count: int
+    duration_s: float
+    method: str
+
+
+class CountItem(_Model):
+    value: str | None
+    count: int
+
+
+class Distribution(_Model):
+    dimension: str
+    distinct: int
+    null_count: int
+    items: list[CountItem] = Field(description="most frequent values, descending")
+
+
+class NumericSummary(_Model):
+    count: int
+    p50: float | None
+    p90: float | None
+    p99: float | None
+    max: float | None
+
+
+class SessionSummary(_Model):
+    key: str = Field(description="event column used as the session key")
+    sessions: int
+    events_per_session: NumericSummary
+    duration_s: NumericSummary = Field(description="last minus first timestamp per key")
+    multi_file: int = Field(description="keys that appear in more than one source file")
+
+
+class TimeGap(_Model):
+    before_seq: int = Field(description="event_seq of the last event before the gap")
+    after_seq: int
+    start_ts: datetime
+    end_ts: datetime
+    seconds: float
+
+
+class DatasetOverview(_Model):
+    dataset_id: str
+    generated_at: datetime
+    events: int
+    first_ts: datetime | None
+    last_ts: datetime | None
+    span_s: float
+    bin_seconds: int
+    active_bins: int = Field(description="volume bins that contain at least one event")
+    total_bins: int = Field(description="bins between first and last event")
+    error_share: float = Field(description="fraction of events with level ERROR or CRITICAL")
+    levels: Distribution
+    distributions: list[Distribution]
+    template_count: int
+    singleton_templates: int
+    templates_for_90pct: int = Field(description="fewest templates that cover 90% of mined events")
+    top_templates: list[TemplateInfo]
+    rare_templates: list[TemplateInfo] = Field(description="templates seen at most 3 times")
+    sessions: list[SessionSummary]
+    largest_gaps: list[TimeGap]
+    notes: list[str] = Field(description="caveats a reader needs to interpret these numbers")
+
+
+class VolumePoint(_Model):
+    ts: datetime
+    counts: dict[str, int]
+
+
+class VolumeSeries(_Model):
+    dataset_id: str
+    bin_seconds: int
+    levels: list[str]
+    points: list[VolumePoint] = Field(description="non-empty bins only; missing bins had no events")
+
+
+class GroupingResult(_Model):
+    variant: str = Field(description="annotation set: 'loghub' or 'corrected'")
+    mode: Literal["isolated", "in_situ"] = Field(
+        description="isolated: miner re-run on the 2k sample alone (benchmark-comparable); "
+        "in_situ: template ids from the full-dataset run, restricted to the annotated lines"
+    )
+    lines: int
+    ga: float
+    fga: float
+    reference_groups: int
+    predicted_groups: int
+    correct_groups: int
+
+
+class GroupingError(_Model):
+    kind: Literal["merged", "split"]
+    predicted: list[str] = Field(description="predicted template ids involved")
+    reference: list[str] = Field(description="reference templates involved")
+    lines: int
+
+
+class TemplateEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_name: str
+    config_hash: str
+    annotated_lines: int
+    matched_lines: int = Field(description="annotated lines found in stored events (timestamp + message)")
+    results: list[GroupingResult]
+    errors: list[GroupingError] = Field(description="in-situ grouping errors against the corrected set")
+    selection_note: str

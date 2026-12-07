@@ -7,13 +7,13 @@
   - `404` and `503` → `{"detail": "..."}`
   - `500` → `{"error": "internal_error", "detail": "..."}`
 
-## Implemented (Phases 2 and 3a)
+## Implemented (Phases 2, 3a and 3b)
 
 ### `GET /api/health`
 Liveness and readiness.
 
 ```json
-{"status": "ok", "version": "0.1.0", "database": "ready", "schema_version": 2, "detail": null}
+{"status": "ok", "version": "0.1.0", "database": "ready", "schema_version": 3, "detail": null}
 ```
 
 | Field | Values |
@@ -50,12 +50,23 @@ Data-quality statistics (`IngestStats`) recorded by the last `logpulse ingest`. 
 | `ground_truth_units` | Number of labelled units, stored apart from events |
 | `duration_s` | Parse time |
 
+### Templates and exploratory analytics (Phase 3b)
+All return `404` with the command to run when the dataset hasn't been analysed (`logpulse analyse <id>`), and `503` when the database doesn't exist yet.
+
+| Endpoint | Response model | What it returns |
+|---|---|---|
+| `GET /api/datasets/{id}/overview` | `DatasetOverview` | Event count, first and last timestamp, active vs total bins, ERROR+CRITICAL share, distributions (level, service, component, host, source file; top 15), session and request summaries (p50/p90/p99/max events and duration), the 5 largest gaps, template concentration, top and rare templates, and caveat `notes` |
+| `GET /api/datasets/{id}/volume` | `VolumeSeries` | Events per bin and level (OpenStack 60 s, BGL 1 h). Empty bins are omitted: they are collection gaps, not zero activity |
+| `GET /api/datasets/{id}/templates` | `TemplatePage` | Paged templates. Query: `q` (substring or template id), `sort` (`count`, `rarity`, `first_seen`), `limit` 1–500, `offset` |
+| `GET /api/datasets/{id}/templates/{template_id}` | `TemplateDetail` | One template, its level mix, and its first `samples` (1–100) events as evidence (`event_seq`, `source_file:line_no`) |
+| `GET /api/datasets/{id}/template-run` | `TemplateMiningRun` | Miner configuration, its hash, counts and timing |
+| `GET /api/datasets/{id}/evaluation/templates` | `TemplateEvaluation` | GA and FGA against both LogHub 2k annotation sets, in isolated and in-situ mode, the remaining grouping errors, and how the configuration was chosen. `404` until `logpulse evaluate-templates` has run |
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/stats` | 3b | Templates and exploratory analytics |
 | `GET /api/datasets/{id}/anomalies` | 3 | Anomalies (filters: detector, severity, time range) |
 | `GET /api/datasets/{id}/incidents`, `/incidents/{iid}` | 3 | Correlated incidents with evidence graph |
 | `GET /api/datasets/{id}/risk`, `/predictions` | 3 | Risk index, early warnings, precursors |

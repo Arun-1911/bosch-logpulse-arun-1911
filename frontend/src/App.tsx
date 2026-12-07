@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from "react-router";
 import { DatasetsPage } from "./pages/DatasetsPage";
+import { ExplorePage } from "./pages/ExplorePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlannedPage } from "./pages/PlannedPage";
 
@@ -12,7 +13,7 @@ const planned = [
   { path: "advisor", title: "AI advisor", phase: "Phase 4", description: "Questions answered from stored analysis results." },
 ];
 
-const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Datasets" }, ...planned.map((p) => ({ path: `/${p.path}`, title: p.title }))];
+const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Datasets" }, { path: "/explore", title: "Explore" }, ...planned.map((p) => ({ path: `/${p.path}`, title: p.title }))];
 
 export function App() {
   return (
@@ -43,6 +44,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/datasets" element={<DatasetsPage />} />
+          <Route path="/explore" element={<ExplorePage />} />
           {planned.map((p) => (
             <Route key={p.path} path={`/${p.path}`} element={<PlannedPage {...p} />} />
           ))}

@@ -37,3 +37,158 @@ export interface IngestStats {
   ground_truth_units: number;
   duration_s: number;
 }
+
+// --- Phase 3b: templates and exploratory analytics ---
+
+export interface EvidenceRef {
+  kind: "event" | "template" | "metric" | "session" | "anomaly" | "incident" | "precursor";
+  ref: string;
+  note: string;
+}
+
+export interface TemplateInfo {
+  template_id: string;
+  template: string;
+  event_count: number;
+  share: number;
+  first_seen_seq: number;
+  first_ts: string | null;
+  last_ts: string | null;
+  levels: Record<string, number>;
+}
+
+export interface TemplatePage {
+  total: number;
+  items: TemplateInfo[];
+}
+
+export interface EventSample {
+  event_seq: number;
+  ts: string | null;
+  level: string | null;
+  component: string | null;
+  source_file: string;
+  line_no: number;
+  message: string | null;
+}
+
+export interface TemplateDetail {
+  template: TemplateInfo;
+  samples: EventSample[];
+  evidence: EvidenceRef[];
+}
+
+export interface TemplateMiningRun {
+  dataset_id: string;
+  config_name: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  events_mined: number;
+  events_skipped: number;
+  template_count: number;
+  duration_s: number;
+  method: string;
+}
+
+export interface CountItem {
+  value: string | null;
+  count: number;
+}
+
+export interface Distribution {
+  dimension: string;
+  distinct: number;
+  null_count: number;
+  items: CountItem[];
+}
+
+export interface NumericSummary {
+  count: number;
+  p50: number | null;
+  p90: number | null;
+  p99: number | null;
+  max: number | null;
+}
+
+export interface SessionSummary {
+  key: string;
+  sessions: number;
+  events_per_session: NumericSummary;
+  duration_s: NumericSummary;
+  multi_file: number;
+}
+
+export interface TimeGap {
+  before_seq: number;
+  after_seq: number;
+  start_ts: string;
+  end_ts: string;
+  seconds: number;
+}
+
+export interface DatasetOverview {
+  dataset_id: string;
+  generated_at: string;
+  events: number;
+  first_ts: string | null;
+  last_ts: string | null;
+  span_s: number;
+  bin_seconds: number;
+  active_bins: number;
+  total_bins: number;
+  error_share: number;
+  levels: Distribution;
+  distributions: Distribution[];
+  template_count: number;
+  singleton_templates: number;
+  templates_for_90pct: number;
+  top_templates: TemplateInfo[];
+  rare_templates: TemplateInfo[];
+  sessions: SessionSummary[];
+  largest_gaps: TimeGap[];
+  notes: string[];
+}
+
+export interface VolumePoint {
+  ts: string;
+  counts: Record<string, number>;
+}
+
+export interface VolumeSeries {
+  dataset_id: string;
+  bin_seconds: number;
+  levels: string[];
+  points: VolumePoint[];
+}
+
+export interface GroupingResult {
+  variant: string;
+  mode: "isolated" | "in_situ";
+  lines: number;
+  ga: number;
+  fga: number;
+  reference_groups: number;
+  predicted_groups: number;
+  correct_groups: number;
+}
+
+export interface GroupingError {
+  kind: "merged" | "split";
+  predicted: string[];
+  reference: string[];
+  lines: number;
+}
+
+export interface TemplateEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  config_name: string;
+  config_hash: string;
+  annotated_lines: number;
+  matched_lines: number;
+  results: GroupingResult[];
+  errors: GroupingError[];
+  selection_note: string;
+}
+
+export type TemplateSort = "count" | "first_seen" | "rarity";

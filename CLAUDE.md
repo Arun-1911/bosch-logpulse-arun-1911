@@ -18,7 +18,10 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `domain/`: contracts (`EVENT_SCHEMA`, Pydantic result models)
   - `datasets/`: catalogue and verified fetch
   - `ingest/`: `DatasetParser` protocol, `@register_parser`, `validate_output`
-  - `storage/db.py`: DuckDB schema, versioned
+  - `templates/`: Drain3 miner (`MinerConfig` per dataset, `MaskAwareDrain`), causal per-event template ids
+  - `analytics/`: overview, volume, read queries shared with the API
+  - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy so far)
+  - `storage/db.py`: DuckDB schema, versioned; derived tables are cleared on re-ingest
   - `api/`: FastAPI with read-only DB access
   - `cli.py`: Typer commands
 - `frontend/src/`: React SPA. API types in `api/types.ts` mirror the backend models; keep them in sync.
@@ -28,11 +31,14 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
 - Lint: `.venv\Scripts\ruff check logpulse tests`
 - Frontend: `cd frontend; npm test; npm run typecheck; npm run build`
 - Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
+- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`
 - Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
 
 ## Conventions
 - Python: ruff (line length 110), type hints, frozen Pydantic models with `extra="forbid"`.
 - Every new analysis result type goes into `domain/models.py` with `EvidenceRef`s.
-- New schema tables: bump `SCHEMA_VERSION` in `storage/db.py`.
+- New schema tables: bump `SCHEMA_VERSION` in `storage/db.py`; add derived tables to `DERIVED_TABLES`.
+- Changing a miner config changes its hash: rerun `analyse` and `evaluate-templates`, update the recorded scores, and say how the change was chosen in `SELECTION_NOTES`.
+- DuckDB 2: use `db.first()` / `db.frame()`, not `fetchone()` / `.pl()` on a cursor (partial results block the connection).
 - Git: `main` ← `develop` ← `feature/*`. Commit prefixes `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
 - `data/` is git-ignored. Never commit datasets, `.env` or keys.
