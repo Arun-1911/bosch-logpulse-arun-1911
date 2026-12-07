@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { IngestionStats } from "../components/IngestionStats";
 import { EmptyState, ErrorState, Loading } from "../components/StateViews";
 
 export function DatasetsPage() {
@@ -18,9 +19,9 @@ export function DatasetsPage() {
         <ul className="grid gap-4 lg:grid-cols-2">
           {q.data.map((d) => (
             <li key={d.dataset_id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">{d.name}</h2>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Badge ok={d.raw_available} yes="raw files present" no="raw files missing" />
                   <Badge ok={d.ingested} yes="ingested" no="not ingested" />
                 </div>
@@ -31,8 +32,12 @@ export function DatasetsPage() {
                 <span className="font-medium">Labels: </span>
                 {d.label_semantics}
               </p>
-              {d.event_count !== null && (
-                <p className="mt-3 text-sm text-slate-700">{d.event_count.toLocaleString()} events stored</p>
+              {d.ingested ? (
+                <IngestionStats datasetId={d.dataset_id} />
+              ) : (
+                <p className="mt-3 text-xs text-slate-500">
+                  Not ingested yet. Run <code>logpulse ingest {d.dataset_id}</code>.
+                </p>
               )}
             </li>
           ))}

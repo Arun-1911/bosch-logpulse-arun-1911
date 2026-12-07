@@ -20,6 +20,8 @@ def make_events(n: int = 3, dataset_id: str = "openstack") -> pl.DataFrame:
     rows = {
         "dataset_id": [dataset_id] * n,
         "event_seq": list(range(n)),
+        "record_seq": list(range(n)),
+        "parse_status": ["ok"] * n,
         "source_file": ["a.log"] * n,
         "line_no": list(range(1, n + 1)),
         "ts": [datetime(2017, 5, 14, 19, 39, i) for i in range(n)],

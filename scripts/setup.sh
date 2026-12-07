@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup on Linux/macOS/Git Bash: backend venv, frontend packages, datasets, database schema.
+# One-time setup on Linux/macOS/Git Bash: backend venv, frontend packages, datasets, database schema, ingestion.
 # Usage: scripts/setup.sh [--skip-data]
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,4 +20,8 @@ if [ "${1:-}" != "--skip-data" ]; then
   "$bin/logpulse" fetch all
 fi
 "$bin/logpulse" init-db
+if [ "${1:-}" != "--skip-data" ]; then
+  echo "== Ingest (parse raw logs into DuckDB) =="
+  "$bin/logpulse" ingest all
+fi
 echo "Setup complete. Start the app with: scripts/dev.sh"

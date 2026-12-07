@@ -1,5 +1,7 @@
 """Ingestion: dataset-specific parsers behind one contract."""
 
+# Importing the parser modules registers them.
+from logpulse.ingest import bgl, openstack  # noqa: E402,F401
 from logpulse.ingest.base import (
     ContractViolation,
     DatasetParser,

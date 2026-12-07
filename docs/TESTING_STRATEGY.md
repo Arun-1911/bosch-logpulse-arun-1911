@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Unit | pytest | `backend/tests/unit` | Pure logic: domain models, level normalisation, registry, parser contract |
 | Integration | pytest (`-m integration`) | `backend/tests/integration` | Filesystem, HTTP (mocked with `httpx.MockTransport`), DuckDB, FastAPI `TestClient` |
-| Dataset | pytest (`-m dataset`) | `backend/tests/dataset` (Phase 3) | Runs against the real downloaded data; skipped automatically when `data/raw` is missing |
+| Dataset | pytest (`-m dataset`) | `backend/tests/dataset` | Runs against the real downloaded data; skipped automatically when `data/raw` is missing |
 | Frontend | Vitest + Testing Library | `frontend/src/**/*.test.tsx` | Rendering, loading, error and empty states, with API responses mocked at `fetch` |
 | End-to-end | Playwright | `frontend/e2e` (Phase 5) | Real backend and real data through the browser |
 | Static | ruff, `tsc --noEmit` | – | Lint and type checks |
@@ -30,11 +30,16 @@
 | Database missing | `test_health_reports_missing_database` | ✅ |
 | Unknown dataset / invalid request | `test_unknown_dataset_is_404` | ✅ |
 | API unreachable / API error in the UI | `App.test.tsx` | ✅ |
-| Empty dataset file | Parser tests | ⏳ Phase 3 |
-| Malformed lines, multi-line tracebacks | Parser tests | ⏳ Phase 3 |
-| Duplicate records | Parser tests | ⏳ Phase 3 |
-| Unknown log format | Parser tests | ⏳ Phase 3 |
-| Large input (4.7 M BGL lines): time and memory budget | Dataset test | ⏳ Phase 3 |
+| Empty dataset file | `test_empty_files_produce_no_events` | ✅ |
+| Malformed lines, multi-line tracebacks | `test_unparseable_lines_are_kept_and_classified`, `test_traceback_lines_fold_into_their_error_record`, `test_layout_variants_parse` | ✅ |
+| Invalid timestamps, out-of-order lines | `test_invalid_timestamp_is_null_and_counted`, `test_out_of_order_lines_are_counted_and_sorted` | ✅ |
+| Duplicate records | `test_duplicates_are_kept_and_counted` | ✅ |
+| CRLF line endings, undecodable bytes | `test_crlf_and_invalid_bytes_are_handled` | ✅ |
+| Unknown log format | `test_unknown_format_is_rejected` (both parsers), CLI `test_ingest_unknown_dataset` | ✅ |
+| Missing raw files | `test_missing_files_are_reported`, `test_ingest_without_raw_data_fails_cleanly` | ✅ |
+| BGL label column never reaches events | `test_labels_go_to_ground_truth_only`, `test_ingest_stores_events_and_ground_truth_separately` | ✅ |
+| Schema v1 database migrated | `test_v1_database_is_migrated` | ✅ |
+| Large input (4.7 M BGL lines) | `test_bgl_full`: parse + validate in about 31 s on the dev laptop; memory not yet measured | 🟡 |
 | No future data in features (leakage guard) | Detection tests | ⏳ Phase 3 |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
 
@@ -51,4 +56,5 @@ Or run each part on its own:
 | Date | Backend | Coverage | Frontend | Build |
 |---|---|---|---|---|
 | 2026-12-07 (Phase 2) | 48 passed, 0 failed (ruff clean) | 85 % of `logpulse` (CLI not yet covered) | 6 passed; typecheck clean | Vite production build OK |
-| 2026-12-07 (GitHub CI) | Run 47798325432 on `develop`: backend job and frontend job both green (Ubuntu, Python 3.13, Node 24). The first run failed on a Linux-only packaging error, fixed in 03b097b. | – | – | – |
+| 2026-12-07 (GitHub CI, Phase 2) | Run 47798325432 on `develop`: backend job and frontend job both green (Ubuntu, Python 3.13, Node 24). The first run failed on a Linux-only packaging error, fixed in 03b097b. | – | – | – |
+| 2026-12-07 (Phase 3a, local) | 78 passed, 0 failed, incl. 2 real-data tests (OpenStack 1.4 s, BGL 31 s); ruff clean | 94 % of `logpulse` | 7 passed; typecheck clean | Vite production build OK |

@@ -16,7 +16,7 @@ import polars as pl
 
 from logpulse.domain.models import IngestStats
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _DDL = [
     "CREATE TABLE IF NOT EXISTS schema_meta (key VARCHAR PRIMARY KEY, value VARCHAR)",
@@ -29,6 +29,8 @@ _DDL = [
     """CREATE TABLE IF NOT EXISTS events (
         dataset_id VARCHAR NOT NULL,
         event_seq BIGINT NOT NULL,
+        record_seq BIGINT NOT NULL,
+        parse_status VARCHAR NOT NULL,
         source_file VARCHAR NOT NULL,
         line_no BIGINT NOT NULL,
         ts TIMESTAMP,
@@ -70,9 +72,26 @@ def session(db_path: Path, *, read_only: bool = False) -> Iterator[duckdb.DuckDB
         con.close()
 
 
+# Forward migrations: version -> statements that bring a database *from* the previous version to it.
+_MIGRATIONS: dict[int, list[str]] = {
+    2: [
+        "DELETE FROM events",  # v1 rows cannot be backfilled with record grouping; re-ingest instead
+        "DELETE FROM datasets",
+        "DELETE FROM ground_truth",
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS record_seq BIGINT",
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS parse_status VARCHAR",
+    ],
+}
+
+
 def init_schema(con: duckdb.DuckDBPyConnection) -> None:
+    current = schema_version(con)
     for stmt in _DDL:
         con.execute(stmt)
+    if current is not None:
+        for version in range(current + 1, SCHEMA_VERSION + 1):
+            for stmt in _MIGRATIONS.get(version, []):
+                con.execute(stmt)
     con.execute("INSERT OR REPLACE INTO schema_meta VALUES ('schema_version', ?)", [str(SCHEMA_VERSION)])
 
 
@@ -97,10 +116,10 @@ def replace_dataset(
         for table in ("events", "ground_truth", "datasets"):
             con.execute(f"DELETE FROM {table} WHERE dataset_id = ?", [ds])
         con.register("_ev", events.to_arrow())
-        con.execute("INSERT INTO events SELECT * FROM _ev")
+        con.execute("INSERT INTO events BY NAME SELECT * FROM _ev")
         con.unregister("_ev")
         con.register("_gt", ground_truth.to_arrow())
-        con.execute("INSERT INTO ground_truth SELECT * FROM _gt")
+        con.execute("INSERT INTO ground_truth BY NAME SELECT * FROM _gt")
         con.unregister("_gt")
         con.execute(
             "INSERT INTO datasets VALUES (?, now(), ?, ?)",

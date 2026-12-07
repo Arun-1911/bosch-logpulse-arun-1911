@@ -61,7 +61,7 @@ def test_health_ok_after_init(settings):
         "status": "ok",
         "version": body["version"],
         "database": "ready",
-        "schema_version": 1,
+        "schema_version": db.SCHEMA_VERSION,
         "detail": None,
     }
 

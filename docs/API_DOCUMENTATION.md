@@ -7,13 +7,13 @@
   - `404` and `503` → `{"detail": "..."}`
   - `500` → `{"error": "internal_error", "detail": "..."}`
 
-## Implemented (Phase 2)
+## Implemented (Phases 2 and 3a)
 
 ### `GET /api/health`
 Liveness and readiness.
 
 ```json
-{"status": "ok", "version": "0.1.0", "database": "ready", "schema_version": 1, "detail": null}
+{"status": "ok", "version": "0.1.0", "database": "ready", "schema_version": 2, "detail": null}
 ```
 
 | Field | Values |
@@ -35,12 +35,27 @@ Lists the registered datasets with their availability. Each item is a `DatasetIn
 ### `GET /api/datasets/{dataset_id}`
 Returns one `DatasetInfo`. Responds `404` for an unknown ID.
 
+### `GET /api/datasets/{dataset_id}/ingestion`
+Data-quality statistics (`IngestStats`) recorded by the last `logpulse ingest`. Responds `404` for an unknown dataset, or when the dataset hasn't been ingested yet (the detail says which command to run).
+
+| Field | Meaning |
+|---|---|
+| `files` | Lines read per source file |
+| `lines_read`, `events_parsed` | Equal by contract: every line is stored |
+| `malformed` | Header not recognised; the raw line is kept |
+| `continuation_lines` | Folded into the record before them (e.g. traceback lines) |
+| `missing_timestamp`, `empty_lines`, `encoding_errors`, `unknown_level` | Data-quality counts |
+| `duplicates`, `out_of_order` | Exact repeated lines (kept), and lines earlier than the previous line in the same file |
+| `first_ts`, `last_ts` | As written in the logs; no timezone is assumed |
+| `ground_truth_units` | Number of labelled units, stored apart from events |
+| `duration_s` | Parse time |
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/stats` | 3 | Ingest statistics and exploratory analytics |
+| `GET /api/datasets/{id}/stats` | 3b | Templates and exploratory analytics |
 | `GET /api/datasets/{id}/anomalies` | 3 | Anomalies (filters: detector, severity, time range) |
 | `GET /api/datasets/{id}/incidents`, `/incidents/{iid}` | 3 | Correlated incidents with evidence graph |
 | `GET /api/datasets/{id}/risk`, `/predictions` | 3 | Risk index, early warnings, precursors |

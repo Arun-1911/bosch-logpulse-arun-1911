@@ -63,6 +63,34 @@ describe("App shell", () => {
     expect(screen.getByText("not ingested")).toBeInTheDocument();
   });
 
+  it("shows ingestion statistics for ingested datasets", async () => {
+    const dataset = {
+      dataset_id: "bgl",
+      name: "BlueGene/L (LogHub)",
+      domain: "HPC",
+      description: "d",
+      label_semantics: "alerts",
+      raw_available: true,
+      ingested: true,
+      event_count: 7,
+    };
+    const stats = {
+      dataset_id: "bgl", files: { "BGL.log": 7 }, lines_read: 7, events_parsed: 7, malformed: 1,
+      continuation_lines: 0, missing_timestamp: 0, empty_lines: 0, encoding_errors: 0, unknown_level: 0,
+      duplicates: 0, out_of_order: 0, first_ts: "2005-06-03T15:42:50.675872", last_ts: "2005-12-01T06:37:42",
+      ground_truth_units: 2, duration_s: 0.02,
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const body = String(input).endsWith("/ingestion") ? stats : [dataset];
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    renderAt("/datasets");
+    const panel = await screen.findByTestId("ingestion-bgl");
+    expect(panel).toHaveTextContent("Lines ingested");
+    expect(panel).toHaveTextContent("2005-06-03 15:42:50");
+    expect(panel).toHaveTextContent("BGL.log (7)");
+  });
+
   it("shows API error details for failed requests", async () => {
     mockFetch({ detail: "boom" }, 500);
     renderAt("/datasets");

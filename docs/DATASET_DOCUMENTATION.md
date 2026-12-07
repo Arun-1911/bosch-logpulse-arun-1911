@@ -57,7 +57,7 @@ There are **no** separate CPU, memory or metrics streams.
 
 **Volume:**
 - `BGL.log`: 4,747,963 lines.
-- 2005-06-03 → 2006-01-04, 215 days, 0 timestamp regressions.
+- 2005-06-03 15:42:50 → 2006-01-04 08:00:05 as written in the log (the microsecond time field, local time of the site; no timezone is assumed), 215 days, 0 timestamp regressions.
 - 69,252 node locations.
 
 **Line format:**
@@ -75,7 +75,26 @@ There are **no** separate CPU, memory or metrics streams.
 - No request or session IDs, so correlation uses location hierarchy and time.
 - Bursty: the top 3 days hold 64 % of all alerts.
 
-## What is still to be verified at ingestion (Phase 3)
-- Multi-line records (tracebacks) in OpenStack: how they fold into the event before them.
-- Exact BGL field edge cases. During profiling, a few level tokens such as `Kill` and `single` showed up in the level position.
-- Duplicate and out-of-order counts, reported by ingest statistics.
+## Verified at ingestion (Phase 3a, schema v2)
+Every line becomes one row in `events`. `record_seq` points at the first line of a multi-line record, and `parse_status` is `ok`, `continuation`, `malformed` or `empty`. `logpulse ingest` prints the statistics, which are also served at `/api/datasets/{id}/ingestion`.
+
+| Measure | OpenStack | BGL |
+|---|---|---|
+| Lines stored | 207,820 | 4,747,963 |
+| Malformed | 0 | 10 (header variant not recognised; timestamp still recovered from the time field) |
+| Continuation lines | 184 (8 tracebacks, 23 lines each) | 0 (no multi-line records) |
+| Duplicates (kept, counted) | 0 | 4 |
+| Out-of-order | 0 | 0 |
+| Labelled units (`ground_truth`) | 4 instances | 348,460 alert lines, 41 categories |
+| Parse time (dev laptop) | about 1.4 s | about 21–31 s |
+
+**OpenStack details:**
+- 2,069 distinct instance UUIDs. One of them (`0f079bdd…`) appears in both normal slices.
+- 90,406 distinct request IDs.
+- Traceback lines repeat the header of the ERROR line they belong to but carry no `[req-…]` context. That is how they are folded into one record.
+- `host` stays null: the logs come from one compute host and don't name it.
+
+**BGL details:**
+- Layout variants handled: the second node field may be missing, the type may be `RAS` or `NULL`, and the message may be empty.
+- `host` is null when the node is `NULL`, `-` or `UNKNOWN_LOCATION`.
+- **Leakage control:** the first column (the alert label) is removed from `raw` before storage and kept only in `ground_truth` (unit `BGL.log:<line>`).
