@@ -1,0 +1,28 @@
+# One-time setup on Windows PowerShell: backend venv, frontend packages, datasets, database schema.
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-SkipData]
+param([switch]$SkipData)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+
+Write-Host "== Backend (Python venv) =="
+Push-Location "$root\backend"
+if (-not (Test-Path ".venv")) { python -m venv .venv }
+& .\.venv\Scripts\python.exe -m pip install --upgrade pip
+& .\.venv\Scripts\python.exe -m pip install -c requirements.lock -e ".[dev]"
+if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+Pop-Location
+
+Write-Host "== Frontend (npm) =="
+Push-Location "$root\frontend"
+npm ci
+if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+Pop-Location
+
+if (-not $SkipData) {
+    Write-Host "== Datasets (official Zenodo archives, MD5-verified) =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" fetch all
+    if ($LASTEXITCODE -ne 0) { throw "dataset fetch failed" }
+}
+
+& "$root\backend\.venv\Scripts\logpulse.exe" init-db
+Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

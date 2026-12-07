@@ -1,0 +1,38 @@
+# CLAUDE.md — working notes for AI assistants on LogPulse
+
+## What this is
+LogPulse: predictive incident intelligence from historical logs. It is an independent hackathon entry that will be compared against three other implementations. Engineering quality and defensible claims matter more than how much code there is.
+
+## Non-negotiables
+- **No fabricated outputs.** Every number in the UI or advisor comes from stored analysis results, with evidence references.
+- **Labels never feed detectors.** Only `logpulse/evaluation` may read the `ground_truth` table.
+- **Causal evaluation.** OpenStack's abnormal slice is chronologically *first*. Baselines at time *t* use only data from before *t* (DATASET_COMPARISON.md §9). Never tune thresholds on the 4 labelled instances.
+- **Scores are not probabilities.** Risk is a relative index unless it has been calibrated and that is documented.
+- **One dataset at a time.** Never pool or cross-correlate OpenStack and BGL.
+- **Missing fields stay null.** No invented CPU or memory metrics. Values extracted from message text are labelled "derived".
+- **Approval gates.** The user approves major steps; don't silently change the architecture or stack.
+- Don't claim something works without running it. Record test results in docs/TESTING_STRATEGY.md.
+
+## Layout
+- `backend/logpulse/`
+  - `domain/`: contracts (`EVENT_SCHEMA`, Pydantic result models)
+  - `datasets/`: catalogue and verified fetch
+  - `ingest/`: `DatasetParser` protocol, `@register_parser`, `validate_output`
+  - `storage/db.py`: DuckDB schema, versioned
+  - `api/`: FastAPI with read-only DB access
+  - `cli.py`: Typer commands
+- `frontend/src/`: React SPA. API types in `api/types.ts` mirror the backend models; keep them in sync.
+
+## Commands (Windows)
+- Backend tests: `cd backend; .venv\Scripts\python -m pytest`
+- Lint: `.venv\Scripts\ruff check logpulse tests`
+- Frontend: `cd frontend; npm test; npm run typecheck; npm run build`
+- Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
+- Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
+
+## Conventions
+- Python: ruff (line length 110), type hints, frozen Pydantic models with `extra="forbid"`.
+- Every new analysis result type goes into `domain/models.py` with `EvidenceRef`s.
+- New schema tables: bump `SCHEMA_VERSION` in `storage/db.py`.
+- Git: `main` ← `develop` ← `feature/*`. Commit prefixes `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
+- `data/` is git-ignored. Never commit datasets, `.env` or keys.
