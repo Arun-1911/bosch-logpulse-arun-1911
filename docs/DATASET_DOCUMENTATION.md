@@ -103,6 +103,10 @@ OpenStack sessions: 2,069 VM instances (median 25 events, median lifetime about 
 - **Windows:** OpenStack 60 s bins (1,712 scored after 60 warm-up), BGL 1 h bins (3,450 scored after 168 warm-up). Only bins with events count.
 - **BGL scoring units:** a window is positive if any line in it carries an alert tag. Alert lines less than 1 h apart form one episode.
 
+## Correlation keys (Phase 3d)
+- **OpenStack:** `session_id` (VM instance) and `request_id`. 4,133 request ids co-occur with a VM session; 4,132 of them with exactly one VM, and one (`req-3ea4052c-…`) with 2,066, a shared context id that is excluded. Each VM's request ids also appear on one nova-api line (4,129 lines), which links compute and API logs.
+- **BGL:** `host` (node location, e.g. `R02-M1-N0-C:J12-U11`) is present on 4,631,304 lines and compared at rack-midplane level (`R02-M1`).
+
 ## Verified at ingestion (Phase 3a, schema v2)
 Every line becomes one row in `events`. `record_seq` points at the first line of a multi-line record, and `parse_status` is `ok`, `continuation`, `malformed` or `empty`. `logpulse ingest` prints the statistics, which are also served at `/api/datasets/{id}/ingestion`.
 

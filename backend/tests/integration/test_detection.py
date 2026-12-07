@@ -137,7 +137,9 @@ def test_api_serves_anomalies_and_metrics(detected):
     run = c.get("/api/datasets/openstack/detection-run").json()
     assert run["units_scored"]["session"] == 60
     counts = {d["detector"]: d["anomalies"] for d in run["detectors"]}
-    assert counts["template_burst"] == 0 and counts["lifecycle_phase_timing"] == 2  # zero-result detectors listed
+    assert (
+        counts["template_burst"] == 0 and counts["lifecycle_phase_timing"] == 2
+    )  # zero-result detectors listed
     page = c.get("/api/datasets/openstack/anomalies", params={"detector": "lifecycle_phase_timing"}).json()
     assert page["total"] == 2
     first = page["items"][0]

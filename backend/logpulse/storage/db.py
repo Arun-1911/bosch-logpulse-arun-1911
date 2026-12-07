@@ -17,10 +17,10 @@ from pydantic import BaseModel
 
 from logpulse.domain.models import IngestStats
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Tables derived from events by analysis stages; cleared whenever a dataset is re-ingested.
-DERIVED_TABLES = ("event_templates", "templates", "volume", "artifacts", "anomalies")
+DERIVED_TABLES = ("event_templates", "templates", "volume", "artifacts", "anomalies", "incidents")
 
 _DDL = [
     "CREATE TABLE IF NOT EXISTS schema_meta (key VARCHAR PRIMARY KEY, value VARCHAR)",
@@ -102,6 +102,19 @@ _DDL = [
         severity VARCHAR NOT NULL,
         payload_json VARCHAR NOT NULL
     )""",
+    # v5: incidents (groups of anomalies; payload_json is the Incident, graph_json its EvidenceGraph)
+    """CREATE TABLE IF NOT EXISTS incidents (
+        dataset_id VARCHAR NOT NULL,
+        incident_id VARCHAR NOT NULL,
+        start_ts TIMESTAMP NOT NULL,
+        end_ts TIMESTAMP NOT NULL,
+        detected_at TIMESTAMP,
+        severity VARCHAR NOT NULL,
+        n_anomalies INTEGER NOT NULL,
+        bases VARCHAR NOT NULL,
+        payload_json VARCHAR NOT NULL,
+        graph_json VARCHAR NOT NULL
+    )""",
 ]
 
 
@@ -138,6 +151,7 @@ _MIGRATIONS: dict[int, list[str]] = {
     ],
     3: [],  # new tables only; created by the DDL above
     4: [],
+    5: [],
 }
 
 

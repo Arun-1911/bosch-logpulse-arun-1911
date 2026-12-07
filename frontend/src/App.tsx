@@ -1,19 +1,46 @@
 import { NavLink, Route, Routes } from "react-router";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
+import { IncidentsPage } from "./pages/IncidentsPage";
 import { DatasetsPage } from "./pages/DatasetsPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlannedPage } from "./pages/PlannedPage";
 
 const planned = [
-  { path: "incidents", title: "Incidents & correlation", phase: "Phase 3", description: "Correlated incidents and the evidence graph." },
-  { path: "risk", title: "Prediction & risk", phase: "Phase 3", description: "Early warnings, precursors and risk index." },
-  { path: "root-cause", title: "Root cause", phase: "Phase 4", description: "Ranked root-cause hypotheses with evidence chains." },
-  { path: "recommendations", title: "Recommendations", phase: "Phase 4", description: "Evidence-linked preventive and corrective actions." },
-  { path: "advisor", title: "AI advisor", phase: "Phase 4", description: "Questions answered from stored analysis results." },
+  {
+    path: "risk",
+    title: "Prediction & risk",
+    phase: "Phase 3",
+    description: "Early warnings, precursors and risk index.",
+  },
+  {
+    path: "root-cause",
+    title: "Root cause",
+    phase: "Phase 4",
+    description: "Ranked root-cause hypotheses with evidence chains.",
+  },
+  {
+    path: "recommendations",
+    title: "Recommendations",
+    phase: "Phase 4",
+    description: "Evidence-linked preventive and corrective actions.",
+  },
+  {
+    path: "advisor",
+    title: "AI advisor",
+    phase: "Phase 4",
+    description: "Questions answered from stored analysis results.",
+  },
 ];
 
-const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Datasets" }, { path: "/explore", title: "Explore" }, { path: "/anomalies", title: "Anomalies" }, ...planned.map((p) => ({ path: `/${p.path}`, title: p.title }))];
+const nav = [
+  { path: "/", title: "Overview" },
+  { path: "/datasets", title: "Datasets" },
+  { path: "/explore", title: "Explore" },
+  { path: "/anomalies", title: "Anomalies" },
+  { path: "/incidents", title: "Incidents & correlation" },
+  ...planned.map((p) => ({ path: `/${p.path}`, title: p.title })),
+];
 
 export function App() {
   return (
@@ -23,9 +50,14 @@ export function App() {
           <p className="text-lg font-bold text-slate-900">
             Log<span className="text-sky-600">Pulse</span>
           </p>
-          <p className="text-xs text-slate-500">Predictive incident intelligence</p>
+          <p className="text-xs text-slate-500">
+            Predictive incident intelligence
+          </p>
         </div>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-3 pb-2 md:block md:space-y-0.5 md:pb-0">
+        <nav
+          aria-label="Main"
+          className="flex gap-1 overflow-x-auto px-3 pb-2 md:block md:space-y-0.5 md:pb-0"
+        >
           {nav.map((item) => (
             <NavLink
               key={item.path}
@@ -46,10 +78,24 @@ export function App() {
           <Route path="/datasets" element={<DatasetsPage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/anomalies" element={<AnomaliesPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
           {planned.map((p) => (
-            <Route key={p.path} path={`/${p.path}`} element={<PlannedPage {...p} />} />
+            <Route
+              key={p.path}
+              path={`/${p.path}`}
+              element={<PlannedPage {...p} />}
+            />
           ))}
-          <Route path="*" element={<PlannedPage title="Page not found" phase="404" description="This page does not exist." />} />
+          <Route
+            path="*"
+            element={
+              <PlannedPage
+                title="Page not found"
+                phase="404"
+                description="This page does not exist."
+              />
+            }
+          />
         </Routes>
       </main>
     </div>

@@ -200,6 +200,55 @@ def evaluate_detection_cmd(
 
 
 @app.command()
+def correlate(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Group stored anomalies into incidents and build each incident's evidence graph."""
+    from logpulse.correlation.pipeline import correlate_dataset
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"correlating {ds} ...")
+        try:
+            get_spec(ds)
+            run = correlate_dataset(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(
+            f"  {run.anomalies_grouped:,} anomalies -> {run.incidents:,} incidents "
+            f"({run.multi_anomaly_incidents:,} with several anomalies; "
+            f"{run.duration_s}s, config {run.config_hash})"
+        )
+        for b, n in run.basis_counts.items():
+            typer.echo(f"  {b:20s} {n:6,} links")
+        for k, n in run.hub_keys_excluded.items():
+            typer.echo(f"  excluded hub request {k} ({n:,} sessions)")
+
+
+@app.command("evaluate-correlation")
+def evaluate_correlation_cmd(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+) -> None:
+    """Check incidents against the labels: incident precision and coverage with 95% intervals."""
+    from logpulse.evaluation.correlation import evaluate_correlation
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            get_spec(ds)
+            ev = evaluate_correlation(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}:")
+        for r in ev.scores:
+            line = f"  {r.segment:24s} {r.anomalies:5,} anomalies -> {r.incidents:5,} incidents"
+            if r.incident_precision and r.positive_coverage:
+                p, c = r.incident_precision, r.positive_coverage
+                line += f"; matching {p.k}/{p.n}; positives covered {c.k}/{c.n}"
+            typer.echo(line + ("" if r.labelled else " (unlabelled)"))
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

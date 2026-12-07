@@ -30,5 +30,8 @@ if [ "${1:-}" != "--skip-data" ]; then
   echo "== Anomaly detection =="
   "$bin/logpulse" detect all
   "$bin/logpulse" evaluate-detection all
+  echo "== Correlation =="
+  "$bin/logpulse" correlate all
+  "$bin/logpulse" evaluate-correlation all
 fi
 echo "Setup complete. Start the app with: scripts/dev.sh"

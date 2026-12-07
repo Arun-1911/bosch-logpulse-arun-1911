@@ -253,6 +253,29 @@ def _openstack(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, A
     return scores, rows, findings, notes, w_end
 
 
+def bgl_alert_times(con: duckdb.DuckDBPyConnection) -> list[datetime]:
+    """Timestamps of BGL alert-tagged lines, in order (labels: evaluation only)."""
+    return [
+        r[0]
+        for r in con.execute(
+            """SELECT e.ts FROM ground_truth g JOIN events e
+               ON e.dataset_id = g.dataset_id AND g.unit_id = e.source_file || ':' || e.line_no
+               WHERE g.dataset_id = 'bgl' AND e.ts IS NOT NULL ORDER BY e.ts"""
+        ).fetchall()
+    ]
+
+
+def alert_episodes(alert_ts: list[datetime], gap_s: float = 3600) -> list[tuple[datetime, datetime]]:
+    """Alert lines separated by more than ``gap_s`` start a new episode."""
+    episodes: list[tuple[datetime, datetime]] = []
+    for t in alert_ts:
+        if episodes and (t - episodes[-1][1]).total_seconds() <= gap_s:
+            episodes[-1] = (episodes[-1][0], t)
+        else:
+            episodes.append((t, t))
+    return episodes
+
+
 def _bgl(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, ANN202
     from logpulse.detection.windows import load_windows
 
@@ -262,28 +285,14 @@ def _bgl(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, ANN202
     secs = w.bin_seconds
     bins = w.bins[warm:]
     units = {b.isoformat() for b in bins}
-    alert_ts = [
-        r[0]
-        for r in con.execute(
-            """SELECT e.ts FROM ground_truth g JOIN events e
-               ON e.dataset_id = g.dataset_id AND g.unit_id = e.source_file || ':' || e.line_no
-               WHERE g.dataset_id = ? AND e.ts IS NOT NULL ORDER BY e.ts""",
-            [ds],
-        ).fetchall()
-    ]
+    alert_ts = bgl_alert_times(con)
 
     def bin_of(ts: datetime) -> str:
         epoch = int(ts.timestamp()) if ts.tzinfo else int((ts - datetime(1970, 1, 1)).total_seconds())
         return (datetime(1970, 1, 1) + timedelta(seconds=epoch - epoch % secs)).isoformat()
 
     positives = {bin_of(t) for t in alert_ts} & units
-    # episodes: alert lines separated by more than one hour start a new episode
-    episodes: list[tuple[datetime, datetime]] = []
-    for t in alert_ts:
-        if episodes and (t - episodes[-1][1]).total_seconds() <= 3600:
-            episodes[-1] = (episodes[-1][0], t)
-        else:
-            episodes.append((t, t))
+    episodes = alert_episodes(alert_ts)
     first_scored = bins[0] if bins else None
     episodes = [e for e in episodes if first_scored and e[0] >= first_scored]
     stored = _stored(con, ds)

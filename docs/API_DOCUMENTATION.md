@@ -7,7 +7,7 @@
   - `404` and `503` → `{"detail": "..."}`
   - `500` → `{"error": "internal_error", "detail": "..."}`
 
-## Implemented (Phases 2 and 3a–3c)
+## Implemented (Phases 2 and 3a–3d)
 
 ### `GET /api/health`
 Liveness and readiness.
@@ -74,12 +74,21 @@ All return `404` with the command to run when the dataset hasn't been analysed (
 
 Anomaly ids are `"{detector}:{unit}"`, e.g. `lifecycle_phase_timing:544fd51c-…` or `template_burst:2005-06-26T10:00:00`; URL-encode the colon if your client requires it.
 
+### Incidents and correlation (Phase 3d)
+`404` with the command to run until `logpulse correlate <id>` has run (rerunning `detect` clears incidents); `503` without a database.
+
+| Endpoint | Response model | What it returns |
+|---|---|---|
+| `GET /api/datasets/{id}/correlation-run` | `CorrelationRun` | The grouping method in words, configuration and its hash, the detection config it used, anomalies grouped and baseline findings left out, incident counts, links per basis, and request ids excluded as hub keys (with their session counts) |
+| `GET /api/datasets/{id}/incidents` | `IncidentPage` | Paged incidents. Query: `severity`, `basis` (`same_session`, `same_request`, `shared_template`, `shared_location`, `same_service`, `temporal_proximity`; others give `422`), `min_anomalies` 1–1000, `sort` (`time`, `severity`, `size`), `limit` 1–500, `offset`. Each `Incident` has its member `anomaly_ids`, `correlation_basis`, `links` (pairs of anomalies with their bases and the shared keys), `evidence` and `detected_at` (first member alert) |
+| `GET /api/datasets/{id}/incidents/{incident_id}` | `IncidentDetail` | The incident, its member anomalies and its `EvidenceGraph`: nodes (incident, anomaly, VM session, request, template, log line, location) and edges (`contains`, `about`, `uses_request`, `logged_by`, `involves`, `located_on`, `evidenced_by`, `correlated_with` with basis), a `truncated` flag and the caveat that edges are correlation, not causation. `404` for an unknown id |
+| `GET /api/datasets/{id}/evaluation/correlation` | `CorrelationEvaluation` | Per segment: anomalies, incidents, anomalies per incident, incidents matching a label and labelled positives covered (95 % Clopper–Pearson), and which incident holds each labelled OpenStack instance. `404` until `logpulse evaluate-correlation` has run |
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/incidents`, `/incidents/{iid}` | 3 | Correlated incidents with evidence graph |
 | `GET /api/datasets/{id}/risk`, `/predictions` | 3 | Risk index, early warnings, precursors |
 | `GET /api/datasets/{id}/rca/{iid}` | 4 | Ranked root-cause hypotheses |
 | `GET /api/datasets/{id}/recommendations` | 4 | Evidence-linked recommendations |

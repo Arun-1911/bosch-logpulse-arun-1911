@@ -33,5 +33,13 @@ This list is kept current as the project progresses.
 - **Lead time is measured to the end of the build**, the latest point at which the anomaly is certain from the logs. It is not time before a user-visible failure, which the logs don't record.
 - **Severity is a ratio of score to threshold** (≥ 1.5 medium, ≥ 2 high, ≥ 3 critical), not a business impact rating.
 
+## Correlation
+- **Links are correlation, not causation.** Shared ids, templates, locations or closeness in time say two findings are related, not that one caused the other. The UI and every graph say so.
+- **OpenStack has one compute host**, so "same service" adds little: in practice two slow builds are linked when their spans are within 60 s. Whether the grouped labelled builds share a cause is not known (the injected fault is undocumented).
+- **The request fan-out limit (5) was set after seeing the data** (one context id in 2,066 sessions). Any value from 2 to 2,065 gives the same result.
+- **BGL windows touch many midplanes.** A new-template window can involve nodes on several racks, so "shared location" links fairly easily; the largest BGL incident spans 5 anomalies over 3 hours.
+- **Grouping is retrospective.** An incident shows all members found over the whole replay; a live system would have seen it grow over time. Only `detected_at` is a causal quantity.
+- **Single-anomaly incidents are kept** (126 of 152 on BGL), so the reduction from anomalies to incidents is modest (1.26 on BGL, 2.4 on the OpenStack abnormal slice).
+
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.

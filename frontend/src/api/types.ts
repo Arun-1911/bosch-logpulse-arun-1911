@@ -317,3 +317,108 @@ export interface AnomalyQuery {
   limit?: number;
   offset?: number;
 }
+
+export interface CorrelationLink {
+  source: string;
+  target: string;
+  basis: string[];
+  note: string;
+}
+
+/** A group of correlated anomalies. Correlation, not causation. */
+export interface Incident {
+  incident_id: string;
+  dataset_id: string;
+  start_ts: string;
+  end_ts: string;
+  severity: Severity;
+  title: string;
+  summary: string;
+  anomaly_ids: string[];
+  services: string[];
+  components: string[];
+  correlation_basis: string[];
+  evidence: EvidenceRef[];
+  detected_at: string | null;
+  links: CorrelationLink[];
+}
+
+export type GraphNodeKind = "incident" | "anomaly" | "session" | "request" | "template" | "event" | "location";
+
+export interface GraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  label: string;
+  detail: string;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  relation: string;
+  basis: string[];
+  note: string;
+}
+
+export interface EvidenceGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+  caveat: string;
+}
+
+export interface IncidentPage {
+  total: number;
+  items: Incident[];
+}
+
+export interface IncidentDetail {
+  incident: Incident;
+  anomalies: Anomaly[];
+  graph: EvidenceGraph;
+}
+
+export interface CorrelationRun {
+  dataset_id: string;
+  generated_at: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  detection_config_hash: string;
+  method: string;
+  anomalies_grouped: number;
+  baseline_anomalies_excluded: number;
+  incidents: number;
+  multi_anomaly_incidents: number;
+  basis_counts: Record<string, number>;
+  hub_keys_excluded: Record<string, number>;
+  duration_s: number;
+}
+
+export interface IncidentScore {
+  segment: string;
+  labelled: boolean;
+  anomalies: number;
+  incidents: number;
+  reduction: number | null;
+  incident_precision: Rate | null;
+  positive_coverage: Rate | null;
+  incidents_per_covered_positive: number | null;
+}
+
+export interface CorrelationEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  correlation_config_hash: string;
+  scores: IncidentScore[];
+  positive_incidents: Record<string, string | null>;
+  notes: string[];
+}
+
+export interface IncidentQuery {
+  severity?: Severity;
+  basis?: string;
+  min_anomalies?: number;
+  sort?: "time" | "severity" | "size";
+  limit?: number;
+  offset?: number;
+}
