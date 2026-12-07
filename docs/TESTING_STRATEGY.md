@@ -128,3 +128,4 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 3b) | Run 47807071579 on `develop` (and 47807071552 on `feature/analytics`): backend and frontend jobs green. Real-data tests skip in CI (no raw data or annotations). | – | – | – |
 | 2026-12-07 (GitHub CI, Phase 3c) | Run 47811777739 on `develop` (and 47811764800 on `feature/anomaly-detection`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-07 (Phase 3d, local) | 130 passed, 0 failed, incl. 4 real-data tests; ruff clean | 93 % of `logpulse` | 26 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (GitHub CI, Phase 3d) | Run 47814579954 on `develop` (and 47814567789 on `feature/correlation`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
