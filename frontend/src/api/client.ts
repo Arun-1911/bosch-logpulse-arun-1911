@@ -1,5 +1,9 @@
 import type {
   AnomalyDetail,
+  ForecastPage,
+  PredictionEvaluation,
+  PredictionRun,
+  RiskSeries,
   CorrelationEvaluation,
   CorrelationRun,
   IncidentDetail,
@@ -99,6 +103,13 @@ export const api = {
     getJson<IncidentDetail>(`${ds(datasetId)}/incidents/${encodeURIComponent(incidentId)}`, signal),
   correlationEvaluation: (datasetId: string, signal?: AbortSignal) =>
     getJson<CorrelationEvaluation>(`${ds(datasetId)}/evaluation/correlation`, signal),
+  predictionRun: (datasetId: string, signal?: AbortSignal) =>
+    getJson<PredictionRun>(`${ds(datasetId)}/prediction-run`, signal),
+  forecasts: (datasetId: string, params: { limit: number; offset: number }, signal?: AbortSignal) =>
+    getJson<ForecastPage>(`${ds(datasetId)}/forecasts?limit=${params.limit}&offset=${params.offset}`, signal),
+  risk: (datasetId: string, signal?: AbortSignal) => getJson<RiskSeries>(`${ds(datasetId)}/risk`, signal),
+  predictionEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<PredictionEvaluation>(`${ds(datasetId)}/evaluation/prediction`, signal),
 };
 
 function ds(datasetId: string): string {

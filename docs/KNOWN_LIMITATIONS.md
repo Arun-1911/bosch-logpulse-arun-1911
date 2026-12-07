@@ -41,5 +41,14 @@ This list is kept current as the project progresses.
 - **Grouping is retrospective.** An incident shows all members found over the whole replay; a live system would have seen it grow over time. Only `detected_at` is a causal quantity.
 - **Single-anomaly incidents are kept** (126 of 152 on BGL), so the reduction from anomalies to incidents is modest (1.26 on BGL, 2.4 on the OpenStack abnormal slice).
 
+## Prediction
+- **No skill on BGL against the labels.** At the UI threshold (risk ≥ 90), precision 0.10 against a base rate of 0.11 (lift 0.94); no threshold beats the persistence baseline. Only the label-free target is predicted better than chance (lift 1.75).
+- **A supervised forecaster was not tried.** Training on past labels (rolling origin, labels only from before each origin) might do better, but it would break the rule that only `evaluation` reads `ground_truth`, so it needs an explicit decision.
+- **Hourly granularity.** BGL forecasts are issued at the end of each hour for the next hour, so lead time is between 0 and 60 min by construction, and anything faster than an hour is invisible.
+- **The risk index is a percentile, not a probability.** 90 means the score is higher than 90 % of earlier scores. It is not calibrated, and the same index means different absolute risk at different times.
+- **Precursors are retrospective.** The screen uses the whole log and multiple-testing correction; it describes the data and is not used by the forecasts. Associations are not causes (service actions may simply coincide with maintenance that also produces errors).
+- **OpenStack early warning rests on 5 slow builds** (4 labelled). It shows warnings precede the outcome by about 16–21 s; it cannot show the method generalises. The one false warning (0f079bdd on normal1) is the collection-gap artefact noted under Detection.
+- **No OpenStack precursor screen.** With 5 positive builds a template-level test has no statistical power.
+
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.

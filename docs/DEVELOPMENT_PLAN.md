@@ -16,7 +16,7 @@
 | 3b | Template mining (online Drain) and exploratory analytics | `feature/analytics` | Template accuracy checked against LogHub 2k annotations | ✅ 2026-12-07 |
 | 3c | Anomaly detection: lifecycle timing, sequence, volume, rules; causal replay protocol | `feature/anomaly-detection` | P1/P2 metrics with confidence intervals; ERROR-only baseline compared | ✅ 2026-12-07 |
 | 3d | Correlation: incidents and evidence graph | `feature/correlation` | Every incident cites evidence; correlation basis shown | ✅ 2026-12-07 |
-| 3e | Prediction: OpenStack early warning and precursors; BGL rolling-origin forecasting; risk index | `feature/prediction` | Lead-time and false-alarm metrics; no future-data leakage (tested) | ⏳ |
+| 3e | Prediction: OpenStack early warning and precursors; BGL rolling-origin forecasting; risk index | `feature/prediction` | Lead-time and false-alarm metrics; no future-data leakage (tested) | ✅ 2026-12-07 |
 | 4a | Root cause and recommendations | `feature/rca` | Ranked hypotheses with uncertainty; every recommendation cites evidence | ⏳ |
 | 4b | AI advisor (tool-using agent plus offline mode) | `feature/ai-advisor` | Answers cite stored evidence; refuses unsupported claims | ⏳ |
 | 4c | Dashboard views for every capability | `feature/dashboard` | All views on real API data, with loading, error and empty states | ⏳ |
@@ -33,8 +33,8 @@
 | C. Exploratory analytics | ✅ Volume over time, distributions, sessions, gaps, template concentration; Explore view |
 | D. Anomaly detection | ✅ Lifecycle phase timing (early warning), build-time outcome, unseen sequence transitions, template bursts, new templates, ERROR baseline; causal replay; P1/P2 evaluation with Clopper–Pearson intervals; Anomalies view |
 | E. Event correlation | ✅ Incidents from shared VM session or request id, or closeness in time plus a shared template, BGL rack-midplane or service; hub request ids excluded; per-incident evidence graph (Cytoscape) labelled correlation, not causation; incident precision and label coverage with intervals; Incidents view |
-| F. Predictive incident intelligence | ⏳ |
+| F. Predictive incident intelligence | ✅ OpenStack in-build early warning (phase timing) scored against labels and a derived slow-build target; BGL rolling-origin logistic regression on hourly template counts, retrained daily on outcomes already observed; risk index = percentile among earlier scores (not a probability); persistence baseline; retrospective precursor screen (Fisher exact, Benjamini–Hochberg); precision, recall, lift, warnings/day and lead time with intervals; prefix-invariance leakage test; Prediction & risk view. On BGL the model shows **no skill against the labels** (lift 0.94), reported as is |
 | G. Root-cause investigation | ⏳ |
 | H. Recommendations | ⏳ |
 | I. AI advisor | ⏳ |
-| J. Interactive dashboard | 🟡 Overview, datasets, Explore, Anomalies and Incidents views on real API data; responsive down to phone width |
+| J. Interactive dashboard | 🟡 Overview, datasets, Explore, Anomalies, Incidents and Prediction & risk views on real API data; responsive down to phone width |

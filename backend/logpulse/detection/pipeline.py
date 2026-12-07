@@ -178,6 +178,13 @@ def detect_dataset(dataset_id: str, settings: Settings, cfg: DetectionConfig = D
             "AND kind IN ('correlation_run', 'correlation_evaluation')",
             [dataset_id],
         )
+        if dataset_id == "openstack":  # OpenStack early warnings are read from these anomalies
+            con.execute("DELETE FROM forecasts WHERE dataset_id = ?", [dataset_id])
+            con.execute(
+                "DELETE FROM artifacts WHERE dataset_id = ? "
+                "AND kind IN ('prediction_run', 'prediction_evaluation')",
+                [dataset_id],
+            )
         run = run.model_copy(update={"duration_s": round(time.perf_counter() - started, 2)})
         db.put_artifact(con, dataset_id, ARTIFACT, run)
     return run

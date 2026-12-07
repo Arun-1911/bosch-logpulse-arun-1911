@@ -62,3 +62,49 @@ def write_openstack(raw: Path, n=(70, 20, 20), slow=(60, 65), odd=(95,)) -> list
         (raw / name).write_text("".join(text + "\n" for _, text in lines), encoding="utf-8")
     (raw / LABEL_FILE).write_text("instance ids\n\n" + "\n".join(inst(s) for s in slow), encoding="utf-8")
     return [inst(s) for s in slow]
+
+
+BGL_NODES = ("R02-M1-N0-C:J12-U11", "R03-M0-N4-C:J05-U01", "R10-M1-N8-C:J17-U11")
+BGL_INFO = (
+    "instruction cache parity error corrected",
+    "generating core.{n}",
+    "{n} double-hummer alignment exceptions",
+)
+BGL_PRECURSOR = "ciod: LOGIN chdir(/p/gb1/stella/RAPTOR/{n}) failed: Input/output error"
+BGL_FATAL = "data TLB error interrupt"
+
+
+def write_bgl(raw: Path, hours: int = 600, every: int = 15, seed: int = 11) -> list[int]:
+    """Hourly BGL log. Every ``every`` hours a precursor line appears one hour before two hours of
+    alert-tagged FATAL lines. Returns the onset hours."""
+    import random
+
+    from logpulse.ingest.bgl import LOG_FILE
+
+    rnd = random.Random(seed)
+    t0 = datetime(2005, 6, 3, 0, 0)
+    onsets = list(range(every, hours - 3, every))
+    fatal = {h for e in onsets for h in (e, e + 1)}
+    pre = {e - 1 for e in onsets}
+    lines = []
+
+    def emit(h: int, minute: int, level: str, msg: str, tag: str = "-") -> None:
+        t = t0 + timedelta(hours=h, minutes=minute, seconds=rnd.randint(0, 59))
+        node = rnd.choice(BGL_NODES)
+        lines.append(
+            f"{tag} {int(t.timestamp())} {t:%Y.%m.%d} {node} {t:%Y-%m-%d-%H.%M.%S}.{rnd.randint(0, 999999):06d} "
+            f"{node} RAS KERNEL {level} {msg}"
+        )
+
+    for h in range(hours):
+        for _ in range(rnd.randint(3, 6)):
+            emit(h, rnd.randint(0, 59), "INFO", rnd.choice(BGL_INFO).format(n=rnd.randint(1, 9999)))
+        if h in pre:
+            emit(h, 30, "INFO", BGL_PRECURSOR.format(n=rnd.randint(1, 99)))
+        if h in fatal:
+            for _ in range(3):
+                emit(h, rnd.randint(0, 59), "FATAL", BGL_FATAL, tag="KERNDTLB")
+    lines.sort(key=lambda x: x.split()[4])
+    raw.mkdir(parents=True, exist_ok=True)
+    (raw / LOG_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return onsets

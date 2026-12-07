@@ -57,6 +57,14 @@
 | Re-detection clears stale incidents | `test_redetecting_clears_stale_incidents` | ✅ |
 | Correlation code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `correlation`) | ✅ |
 | Incident API filters, 404 / 422, graph integrity | `test_api_serves_incidents_and_graphs`, `IncidentsPage.test.tsx` | ✅ |
+| No future data in forecasts (prefix invariance: cut the log at 3 points, forecasts before the cut unchanged) | `test_forecasts_are_prefix_invariant` | ✅ Caught a real leak: the `new_templates` feature used `argmax` of counts (the busiest hour, possibly in the future) instead of the first hour seen |
+| Models train only on origins whose outcome was already observed | `test_models_only_train_on_outcomes_already_observed` (and an assertion in `rolling_forecast`) | ✅ |
+| No forecast in collection gaps or warm-up | `test_no_forecast_in_gaps_or_before_enough_history` | ✅ |
+| A planted precursor is learned and screened; drivers report raw line counts | `test_planted_precursor_is_learned_and_screened` | ✅ Caught drivers showing log1p values as line counts |
+| Synthetic BGL end to end: warnings precede planted episodes, lead in (0, 1 h] | `test_bgl_warnings_precede_planted_episodes`, `test_bgl_evaluation_reports_lead_time_and_baseline` | ✅ Caught an infinite relative risk that did not survive JSON (now null = unbounded) |
+| Evaluation refuses forecasts from another config; re-detection clears OpenStack forecasts | `test_stale_config_and_redetect_are_refused` | ✅ |
+| Prediction code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `prediction`) | ✅ |
+| Prediction API, 404 / 422; page states, drivers, baseline marking | `test_api_serves_forecasts_risk_and_evaluation`, `PredictionPage.test.tsx` | ✅ |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
@@ -107,6 +115,33 @@ Correlation config `4bf4875c9682` on detection config `6b392036acbf`. Baseline (
 
 On OpenStack, labelled builds 544fd51c and ae651dff share an incident (overlapping spans on the same compute service). Labelled a445709b is grouped with d7d68893, the unlabelled slow build (40 s apart), so that incident mixes a labelled and an unverified build. Labelled 1643649d started 82 s after the previous build ended and stays alone. One request id appears in 2,066 VM sessions and was excluded; every other request id links exactly one VM to its nova-api line, which the evidence graph shows. On BGL, incident precision (0.63) is close to window-level precision (0.60) and incidents cover one more episode than the anomalies alone (95 vs 94).
 
+## Prediction (Phase 3e, measured 2026-12-07)
+Prediction config `5c2b338c755d`. Every threshold (80, 90, 95) was fixed before the first run and all are reported; nothing was tuned afterwards. 95 % Clopper–Pearson intervals. Lift = precision ÷ base rate (1 = chance).
+
+**OpenStack, in-build early warning** (phase-timing alerts, 6 warnings):
+
+| Segment | Against | Precision | Recall | Lift | Lead before build end (median, IQR) |
+|---|---|---|---|---|---|
+| abnormal | derived slow-build target | 5/5 = 1.00 [0.48–1.00] | 5/5 = 1.00 [0.48–1.00] | 29.2 | 16.0 s (14.2–26.6) |
+| abnormal | labels (4 instances) | 4/5 = 0.80 [0.28–0.99] | 4/4 = 1.00 [0.40–1.00] | 29.2 | 21.3 s (15.6–28.8) |
+| normal1 | derived target | 0/1 (0f079bdd, collection gap) | – | – | – |
+| normal2 | derived target | no warnings | – | – | – |
+
+**BGL, rolling-origin forecast of severe-activity onset in the next hour** (3,450 hourly forecasts from 2005-06-13, 201 model fits, 479 derived onsets):
+
+| Against | Method | Warnings | Precision | Recall | Base rate | Lift | Warnings/day | Median lead |
+|---|---|---|---|---|---|---|---|---|
+| labels (511 alert episodes) | model, risk ≥ 80 | 628 | 72/628 = 0.11 [0.09–0.14] | 72/511 = 0.14 [0.11–0.17] | 0.112 | 1.03 | 3.07 | 29 min |
+| labels | model, risk ≥ 90 (UI) | 258 | 27/258 = 0.10 [0.07–0.15] | 27/511 = 0.05 [0.04–0.08] | 0.112 | **0.94** | 1.26 | 31 min |
+| labels | model, risk ≥ 95 | 106 | 11/106 = 0.10 [0.05–0.18] | 11/511 = 0.02 [0.01–0.04] | 0.112 | 0.93 | 0.52 | 31 min |
+| labels | baseline: severe activity in the last hour | 1,061 | 124/1061 = 0.12 [0.10–0.14] | 124/511 = 0.24 [0.21–0.28] | 0.112 | 1.05 | 5.18 | 34 min |
+| derived target | model, risk ≥ 80 | 628 | 106/628 = 0.17 [0.14–0.20] | 106/478 = 0.22 [0.19–0.26] | 0.093 | 1.81 | 3.07 | – |
+| derived target | model, risk ≥ 90 | 258 | 42/258 = 0.16 [0.12–0.21] | 42/478 = 0.09 [0.06–0.12] | 0.093 | 1.75 | 1.26 | – |
+| derived target | model, risk ≥ 95 | 106 | 16/106 = 0.15 [0.09–0.23] | 16/478 = 0.03 [0.02–0.05] | 0.093 | 1.62 | 0.52 | – |
+| derived target | persistence baseline | 1,061 | 0/1061 (by construction: an onset needs a quiet hour before it) | 0/478 | 0.093 | 0 | 5.18 | – |
+
+**The BGL forecaster has no skill against the labels.** Its intervals overlap chance and the persistence baseline. It does predict its own label-free target about 1.6–1.8× better than chance, so hourly template counts carry some signal about severe-activity onsets, but that does not carry over to the alert labels. We report this rather than tune on the labels. The retrospective precursor screen finds 13 templates (q ≤ 0.05), led by `PrepareForService` service-action messages (T349: 5/7 quiet hours followed by an onset, relative risk 5.4).
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -129,3 +164,4 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 3c) | Run 47811777739 on `develop` (and 47811764800 on `feature/anomaly-detection`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-07 (Phase 3d, local) | 130 passed, 0 failed, incl. 4 real-data tests; ruff clean | 93 % of `logpulse` | 26 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3d) | Run 47814579954 on `develop` (and 47814567789 on `feature/correlation`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
+| 2026-12-07 (Phase 3e, local) | 145 passed, 0 failed, incl. 4 real-data tests; ruff clean | 94 % of `logpulse` | 33 passed; typecheck clean | Vite production build OK |
