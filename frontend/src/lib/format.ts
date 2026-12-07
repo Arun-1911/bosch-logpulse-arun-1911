@@ -34,3 +34,21 @@ export function sortLevels(levels: string[]): string[] {
   const rank = (l: string) => (LEVEL_ORDER.includes(l) ? LEVEL_ORDER.indexOf(l) : LEVEL_ORDER.length);
   return [...levels].sort((a, b) => rank(a) - rank(b));
 }
+
+/** Anomaly severity: the reserved status palette, always shown with its label (never colour alone). */
+export const SEVERITY_STYLES: Record<string, string> = {
+  critical: "bg-red-50 text-red-800 ring-red-200",
+  high: "bg-orange-50 text-orange-800 ring-orange-200",
+  medium: "bg-amber-50 text-amber-800 ring-amber-200",
+  low: "bg-slate-50 text-slate-700 ring-slate-200",
+};
+
+/** "k/n = 0.80 [0.28–0.99]" for a rate with its 95% interval. */
+export function fmtRate(r: { k: number; n: number; value: number | null; ci95: { low: number; high: number } | null } | null): string {
+  if (!r || r.value === null) return "—";
+  const ci = r.ci95 ? ` [${r.ci95.low.toFixed(2)}–${r.ci95.high.toFixed(2)}]` : "";
+  return `${r.k}/${r.n} = ${r.value.toFixed(2)}${ci}`;
+}
+
+/** Detector ids as words, e.g. lifecycle_phase_timing -> "lifecycle phase timing". */
+export const fmtDetector = (d: string) => d.replaceAll("_", " ");

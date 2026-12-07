@@ -27,5 +27,8 @@ if [ "${1:-}" != "--skip-data" ]; then
   "$bin/logpulse" analyse all
   if "$bin/logpulse" fetch-annotations all; then "$bin/logpulse" evaluate-templates all;
   else echo "Template annotations not downloaded; accuracy check skipped."; fi
+  echo "== Anomaly detection =="
+  "$bin/logpulse" detect all
+  "$bin/logpulse" evaluate-detection all
 fi
 echo "Setup complete. Start the app with: scripts/dev.sh"

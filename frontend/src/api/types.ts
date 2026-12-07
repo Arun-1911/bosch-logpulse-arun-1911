@@ -192,3 +192,128 @@ export interface TemplateEvaluation {
 }
 
 export type TemplateSort = "count" | "first_seen" | "rarity";
+
+export type Severity = "low" | "medium" | "high" | "critical";
+
+/** One detected anomaly. `score` is a detector score, NOT a probability. */
+export interface Anomaly {
+  anomaly_id: string;
+  dataset_id: string;
+  detector: string;
+  unit_type: string;
+  unit_id: string;
+  start_ts: string;
+  end_ts: string;
+  score: number;
+  threshold: number;
+  severity: Severity;
+  title: string;
+  summary: string;
+  service: string | null;
+  component: string | null;
+  detected_at: string | null;
+  metrics: Record<string, number>;
+  evidence: EvidenceRef[];
+}
+
+export interface AnomalyPage {
+  total: number;
+  items: Anomaly[];
+}
+
+export interface AnomalyDetail {
+  anomaly: Anomaly;
+  events: EventSample[];
+}
+
+export interface DetectorSummary {
+  detector: string;
+  unit_type: string;
+  is_baseline: boolean;
+  anomalies: number;
+  description: string;
+}
+
+export interface DetectionRun {
+  dataset_id: string;
+  generated_at: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  template_config_hash: string;
+  warmup: string;
+  warmup_end: string | null;
+  units_scored: Record<string, number>;
+  detectors: DetectorSummary[];
+  duration_s: number;
+}
+
+export interface Interval {
+  low: number;
+  high: number;
+}
+
+export interface Rate {
+  k: number;
+  n: number;
+  value: number | null;
+  ci95: Interval | null;
+}
+
+export interface DetectorScore {
+  protocol: "P1" | "P2";
+  detector: string;
+  unit_type: string;
+  segment: string;
+  labelled: boolean;
+  n_units: number;
+  positives: number;
+  flagged: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  precision: Rate | null;
+  recall: Rate | null;
+  f1: number | null;
+  alert_rate: Rate;
+  median_lead_s: number | null;
+  recall_at_checkpoint: Record<string, number>;
+  episode_recall: Rate | null;
+}
+
+export interface LabelledUnit {
+  unit_id: string;
+  segment: string;
+  scored: boolean;
+  derived: Record<string, number>;
+  detections: Record<string, Record<string, number | null>>;
+}
+
+export interface UnlabelledFinding {
+  segment: string;
+  template_id: string | null;
+  template: string | null;
+  level: string;
+  count: number;
+}
+
+export interface DetectionEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  detection_config_hash: string;
+  template_config_hash: string;
+  protocols: Record<string, string>;
+  warmup_end: string | null;
+  scores: DetectorScore[];
+  labelled_units: LabelledUnit[];
+  unlabelled_findings: UnlabelledFinding[];
+  notes: string[];
+}
+
+export interface AnomalyQuery {
+  detector?: string;
+  severity?: Severity;
+  include_baselines?: boolean;
+  sort?: "time" | "score";
+  limit?: number;
+  offset?: number;
+}

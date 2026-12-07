@@ -35,5 +35,10 @@ if (-not $SkipData) {
     & "$root\backend\.venv\Scripts\logpulse.exe" fetch-annotations all
     if ($LASTEXITCODE -eq 0) { & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-templates all }
     else { Write-Host "Template annotations not downloaded; accuracy check skipped." }
+    Write-Host "== Anomaly detection =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" detect all
+    if ($LASTEXITCODE -ne 0) { throw "detect failed" }
+    & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-detection all
+    if ($LASTEXITCODE -ne 0) { throw "evaluate-detection failed" }
 }
 Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

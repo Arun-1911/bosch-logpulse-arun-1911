@@ -4,18 +4,19 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: Phase 3b (templates and exploratory analytics) complete.**
+> **Project status: Phase 3c (anomaly detection) complete.**
 > **Working now:**
 > - Verified dataset acquisition
 > - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
 > - Online template mining (Drain3, causal): OpenStack 47 templates, BGL 392, checked against the LogHub 2k annotations (GA 0.979 / 0.969)
 > - Exploratory analytics: volume over time, distributions, sessions, gaps, template concentration
-> - Normalised event contract (schema v3) and DuckDB storage
-> - API: health, datasets, ingestion, overview, volume, templates, template accuracy
-> - Dashboard: overview, datasets (ingestion statistics) and Explore (analytics, templates, accuracy)
+> - Anomaly detection replayed in time order: OpenStack VM build-phase timing flags all 4 labelled builds (4/4, 95 % CI [0.40, 1.00]; precision 4/5) a median 21 s before the build ends; on BGL the ERROR baseline is stronger, and that is reported
+> - Normalised event contract (schema v4) and DuckDB storage
+> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation
+> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) and Anomalies (findings, evidence lines, evaluation with intervals)
 > - CI configuration and tests
 >
-> **Not built yet:** anomaly detection, correlation, prediction, root cause, recommendations, the advisor and their views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Not built yet:** correlation, prediction, root cause, recommendations, the advisor and their views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -42,7 +43,7 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 |---|---|---|
 | Ingestion | Official archives, resumable download, MD5 check, provenance manifest; parser for each dataset behind one contract | ✅ |
 | Templates and exploration | Online Drain3 mining (causal ids), accuracy on LogHub 2k annotations; volume, distributions, sessions, gaps | ✅ |
-| Anomaly detection | Lifecycle-timing statistics, sequence model, template-volume detection, rules; thresholds without label tuning | ⏳ |
+| Anomaly detection | Lifecycle-phase timing (robust z, causal baseline), unseen sequence transitions, template bursts and new templates; ERROR baseline for comparison; thresholds fixed without labels | ✅ |
 | Correlation | Incidents from shared session, request, component and time; evidence graph labelled "correlation, not causation" | ⏳ |
 | Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ⏳ |
 | Root cause and recommendations | Phase localisation and ranked hypotheses with uncertainty; every recommendation cites evidence | ⏳ |
@@ -76,7 +77,7 @@ The setup script:
 1. Creates `backend/.venv` and installs the pinned dependencies (`backend/requirements.lock`).
 2. Runs `npm ci` in `frontend/`.
 3. Downloads OpenStack (5 MB) and BGL (55 MB) from Zenodo, verifies their official MD5 checksums, and extracts them to `data/raw/<id>/`, each with a `PROVENANCE.json`.
-4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL).
+4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL), then runs and evaluates the anomaly detectors (`detect all`, `evaluate-detection all`, a few seconds).
 5. Downloads the 2k template annotations from GitHub and scores template accuracy.
 
 **If Zenodo is slow:** downloads resume automatically. You can also download the archive yourself and point the tool at it; it is still checksum-verified:
@@ -112,6 +113,8 @@ npm --prefix frontend run dev
 | `logpulse analyse [id\|all]` | Mine templates and compute exploratory analytics |
 | `logpulse fetch-annotations [id\|all]` | Download the LogHub 2k template annotations (pinned commits, MD5-verified) |
 | `logpulse evaluate-templates [id\|all]` | Score template grouping (GA, FGA) against those annotations |
+| `logpulse detect [id\|all]` | Run the anomaly detectors (time-ordered replay) |
+| `logpulse evaluate-detection [id\|all]` | Score detectors against the labels (P1/P2, 95 % intervals) |
 | `logpulse serve` | Run the API |
 
 ## Testing

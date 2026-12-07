@@ -14,7 +14,7 @@
 | 2 | Foundation: repo, contracts, verified fetch, storage, API skeleton, UI shell, CI, docs | `feature/foundation` | All checks green; app starts | ✅ 2026-12-07 |
 | 3a | Ingestion and parsing for OpenStack and BGL (multi-line records, malformed lines, stats) | `feature/ingestion` | Contract passes on full data; counts reconcile with DATASET_DOCUMENTATION | ✅ 2026-12-07 |
 | 3b | Template mining (online Drain) and exploratory analytics | `feature/analytics` | Template accuracy checked against LogHub 2k annotations | ✅ 2026-12-07 |
-| 3c | Anomaly detection: lifecycle timing, sequence, volume, rules; causal replay protocol | `feature/anomaly-detection` | P1/P2 metrics with confidence intervals; ERROR-only baseline compared | ⏳ |
+| 3c | Anomaly detection: lifecycle timing, sequence, volume, rules; causal replay protocol | `feature/anomaly-detection` | P1/P2 metrics with confidence intervals; ERROR-only baseline compared | ✅ 2026-12-07 |
 | 3d | Correlation: incidents and evidence graph | `feature/correlation` | Every incident cites evidence; correlation basis shown | ⏳ |
 | 3e | Prediction: OpenStack early warning and precursors; BGL rolling-origin forecasting; risk index | `feature/prediction` | Lead-time and false-alarm metrics; no future-data leakage (tested) | ⏳ |
 | 4a | Root cause and recommendations | `feature/rca` | Ranked hypotheses with uncertainty; every recommendation cites evidence | ⏳ |
@@ -31,10 +31,10 @@
 | A. Data ingestion | ✅ Verified fetch; both datasets ingested in full; statistics in API and UI |
 | B. Parsing and normalisation | ✅ OpenStack and BGL parsers; multi-line records; malformed lines kept and counted; online template mining with measured accuracy |
 | C. Exploratory analytics | ✅ Volume over time, distributions, sessions, gaps, template concentration; Explore view |
-| D. Anomaly detection | ⏳ |
+| D. Anomaly detection | ✅ Lifecycle phase timing (early warning), build-time outcome, unseen sequence transitions, template bursts, new templates, ERROR baseline; causal replay; P1/P2 evaluation with Clopper–Pearson intervals; Anomalies view |
 | E. Event correlation | ⏳ |
 | F. Predictive incident intelligence | ⏳ |
 | G. Root-cause investigation | ⏳ |
 | H. Recommendations | ⏳ |
 | I. AI advisor | ⏳ |
-| J. Interactive dashboard | 🟡 Overview, datasets and Explore views on real API data; responsive down to phone width |
+| J. Interactive dashboard | 🟡 Overview, datasets, Explore and Anomalies views on real API data; responsive down to phone width |

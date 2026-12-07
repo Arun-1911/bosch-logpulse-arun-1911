@@ -45,7 +45,12 @@
 | Re-ingest clears stale derived results | `test_reingest_clears_derived_tables` | ✅ |
 | Annotation download verified (MD5) | `test_fetch_annotations_verifies_md5` | ✅ |
 | Template accuracy regression on real 2k annotations | `test_template_accuracy_on_2k_annotations` | ✅ |
-| No future data in detection features (leakage guard) | Detection tests | ⏳ Phase 3c |
+| No future data in detection (prefix invariance) | `test_phase_timing_is_causal`, `test_window_detectors_are_causal`, `test_expanding_baseline_sees_only_strictly_earlier_values` | ✅ |
+| Detection code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `detection`) | ✅ |
+| Warm-up units never scored | `test_warmup_lifecycles_are_never_scored` | ✅ |
+| Evaluation refuses results from another detection config | `test_evaluation_refuses_a_stale_run` | ✅ |
+| Unlabelled segments reported as alert rates, not precision | `test_score_units_keeps_unlabelled_segments_unscored`, `test_evaluation_p1_p2_and_baseline` | ✅ |
+| Anomaly API filters, 404 / 422, detail evidence | `test_api_serves_anomalies_and_metrics`, `AnomaliesPage.test.tsx` | ✅ |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
@@ -57,6 +62,32 @@ Grouping accuracy (GA) and F1 grouping accuracy (FGA) against the LogHub 2k anno
 | BGL | `logpulse-bgl-v1` | 0.969 | 0.844 | 120 / 105 / 95 | Published Drain settings: GA 0.963, FGA 0.833; Drain3 defaults: GA 0.969, FGA 0.844 |
 
 How each configuration was chosen is stored with the result and shown in the UI (OpenStack was adjusted with the sample in view, so its scores are optimistic).
+
+## Anomaly detection (Phase 3c, measured 2026-12-07)
+Detection config `6b392036acbf` (revision 2, see `detection/config.py` `REVISIONS`); thresholds fixed in advance (robust z 3.5, burst p < 1e-6) and never tuned on labels. Intervals are 95 % Clopper–Pearson. Unlabelled segments get an alert rate only.
+
+**OpenStack, P1 (causal replay), abnormal slice: 146 scored VM builds, 4 labelled**
+
+| Detector | Recall | Precision | F1 | Median lead before build end |
+|---|---|---|---|---|
+| `lifecycle_phase_timing` (early warning) | 4/4 = 1.00 [0.40–1.00] | 4/5 = 0.80 [0.28–0.99] | 0.889 | 21.3 s (all 4 fire during the boot phase, before "VM Started") |
+| `lifecycle_outcome_timing` (at build end) | 4/4 = 1.00 [0.40–1.00] | 4/5 = 0.80 [0.28–0.99] | 0.889 | 0 s |
+| `lifecycle_sequence` | 0/4 | 0/2 | – | – |
+| `baseline_error_level` (ERROR/CRITICAL) | 0/4 | – | – | – (the labelled builds log no ERROR lines) |
+| any lifecycle detector | 4/4 | 4/7 = 0.57 [0.18–0.90] | 0.727 | 21.3 s |
+
+Normal slices (no labels): phase timing raised 1 alert in 556 builds on normal1 and 0 in 1,313 on normal2. The normal1 alert (instance 0f079bdd) is a build whose boot phase spans the 9 h collection gap between the slices. P2 (baselines fitted on normal1) gives the same 4/4 recall and 4/5 precision for phase timing, and 0/1,313 alerts on normal2.
+
+**BGL, P1: 3,450 scored hourly windows (after 168 warm-up), 635 contain alert lines, 512 episodes**
+
+| Detector | Window recall | Window precision | F1 | Episode recall |
+|---|---|---|---|---|
+| `template_burst` | 40/635 = 0.06 [0.05–0.08] | 40/67 = 0.60 [0.47–0.72] | 0.114 | 37/512 |
+| `new_template` | 78/635 = 0.12 [0.10–0.15] | 78/124 = 0.63 [0.54–0.71] | 0.206 | 73/512 |
+| burst or new template | 101/635 = 0.16 [0.13–0.19] | 101/167 = 0.60 [0.53–0.68] | 0.252 | 94/512 |
+| `baseline_error_level` | 635/635 = 1.00 [0.99–1.00] | 635/1061 = 0.60 [0.57–0.63] | 0.749 | 512/512 |
+
+**The ERROR baseline beats the label-free detectors on BGL.** Every BGL alert window contains an ERROR/CRITICAL line (recall 635/635), so logger severity already carries most of the label signal. The detectors add value only as unsupervised signals, not as a better classifier here.
 
 ## Running the tests
 ```powershell
@@ -75,4 +106,5 @@ Or run each part on its own:
 | 2026-12-07 (Phase 3a, local) | 78 passed, 0 failed, incl. 2 real-data tests (OpenStack 1.4 s, BGL 31 s); ruff clean | 94 % of `logpulse` | 7 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3a) | Run 47801487636 on `develop` (and 47801487212 on `feature/ingestion`): backend and frontend jobs green. CI has no raw data, so the 2 real-data tests are skipped there. | – | – | – |
 | 2026-12-07 (Phase 3b, local) | 101 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 14 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (Phase 3c, local) | 115 passed, 0 failed, incl. 4 real-data tests; ruff clean | 94 % of `logpulse` | 20 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3b) | Run 47807071579 on `develop` (and 47807071552 on `feature/analytics`): backend and frontend jobs green. Real-data tests skip in CI (no raw data or annotations). | – | – | – |
