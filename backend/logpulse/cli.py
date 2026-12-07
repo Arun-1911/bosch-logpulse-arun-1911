@@ -145,6 +145,61 @@ def evaluate_templates_cmd(
 
 
 @app.command()
+def detect(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Run all anomaly detectors (protocol P1, time-ordered replay) and store the anomalies."""
+    from logpulse.detection.pipeline import detect_dataset
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"detecting {ds} ...")
+        try:
+            get_spec(ds)
+            run = detect_dataset(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        units = ", ".join(f"{n:,} {u}s" for u, n in run.units_scored.items())
+        typer.echo(f"  scored {units} ({run.duration_s}s, config {run.config_hash})")
+        for d in run.detectors:
+            typer.echo(
+                f"  {d.detector:26s} {d.anomalies:7,} {d.unit_type}{' (baseline)' if d.is_baseline else ''}"
+            )
+
+
+@app.command("evaluate-detection")
+def evaluate_detection_cmd(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+) -> None:
+    """Score stored anomalies against labels (P1, plus P2 for OpenStack) with 95% intervals."""
+    from logpulse.evaluation.detection import evaluate_detection
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            get_spec(ds)
+            ev = evaluate_detection(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}:")
+        for r in ev.scores:
+            if r.labelled:
+                p, rc = r.precision, r.recall
+                typer.echo(
+                    f"  {r.protocol} {r.detector:26s} {r.segment:24s} recall {rc.k}/{rc.n} "
+                    f"precision {p.k}/{p.n} F1 {r.f1 if r.f1 is not None else '-'}"
+                    + (f" episodes {r.episode_recall.k}/{r.episode_recall.n}" if r.episode_recall else "")
+                    + (f" lead {r.median_lead_s}s" if r.median_lead_s is not None else "")
+                )
+            else:
+                a = r.alert_rate
+                typer.echo(
+                    f"  {r.protocol} {r.detector:26s} {r.segment:24s} alerts {a.k}/{a.n} "
+                    f"({1000 * (a.value or 0):.1f} per 1,000, unlabelled)"
+                )
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

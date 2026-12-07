@@ -1,5 +1,10 @@
 import type {
+  AnomalyDetail,
+  AnomalyPage,
+  AnomalyQuery,
   DatasetInfo,
+  DetectionEvaluation,
+  DetectionRun,
   DatasetOverview,
   Health,
   IngestStats,
@@ -67,6 +72,17 @@ export const api = {
     getJson<TemplateDetail>(`${ds(datasetId)}/templates/${encodeURIComponent(templateId)}`, signal),
   templateEvaluation: (datasetId: string, signal?: AbortSignal) =>
     getJson<TemplateEvaluation>(`${ds(datasetId)}/evaluation/templates`, signal),
+  detectionRun: (datasetId: string, signal?: AbortSignal) =>
+    getJson<DetectionRun>(`${ds(datasetId)}/detection-run`, signal),
+  anomalies: (datasetId: string, params: AnomalyQuery, signal?: AbortSignal) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
+    return getJson<AnomalyPage>(`${ds(datasetId)}/anomalies?${qs}`, signal);
+  },
+  anomaly: (datasetId: string, anomalyId: string, signal?: AbortSignal) =>
+    getJson<AnomalyDetail>(`${ds(datasetId)}/anomalies/${encodeURIComponent(anomalyId)}`, signal),
+  detectionEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<DetectionEvaluation>(`${ds(datasetId)}/evaluation/detection`, signal),
 };
 
 function ds(datasetId: string): string {

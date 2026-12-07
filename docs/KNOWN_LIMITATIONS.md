@@ -24,5 +24,14 @@ This list is kept current as the project progresses.
 - **The 2k samples cover only the start of each log** (BGL's first 2,000 lines; OpenStack's first lines of `normal1`). Accuracy on later periods is not measured. The two annotation sets group lines identically; they differ only in template text.
 - **Template text keeps generalising.** The stored id is causal, but the displayed text is the cluster's final form, which may include later variation.
 
+## Detection
+- **Four positives.** OpenStack recall 4/4 has a 95 % interval of [0.40, 1.00] and precision 4/5 of [0.28, 0.99]. These numbers show the method is plausible, not that it generalises.
+- **Watching build timing was planned with the data in view.** The dataset comparison (DATASET_COMPARISON.md §9), written after reading the logs including the abnormal slice, made slow provisioning the target outcome. Thresholds were fixed in advance and never tuned on labels, but the choice of detector family was informed, so these results are not a blind test.
+- **Revision 2 changed one threshold after a first run.** The absolute floor on the phase-timing scale went from 0.01 s to 0.5 s because the first run raised 207 alerts on sub-second 'prepare' jitter. The decision used unlabelled alert counts per phase, before any labelled result was computed, and is recorded in `detection/config.py` `REVISIONS`.
+- **Collection gaps look like slow phases.** Instance 0f079bdd on normal1 is flagged because its boot phase spans the 9 h gap between log slices. Gaps are not modelled.
+- **On BGL, the ERROR/CRITICAL baseline is better** (F1 0.75 vs 0.25), because BGL labels largely coincide with FATAL lines. Bursts and new templates catch only 16 % of alert windows.
+- **Lead time is measured to the end of the build**, the latest point at which the anomaly is certain from the logs. It is not time before a user-visible failure, which the logs don't record.
+- **Severity is a ratio of score to threshold** (≥ 1.5 medium, ≥ 2 high, ≥ 3 critical), not a business impact rating.
+
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.

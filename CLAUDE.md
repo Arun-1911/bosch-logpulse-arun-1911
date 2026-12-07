@@ -20,7 +20,8 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `ingest/`: `DatasetParser` protocol, `@register_parser`, `validate_output`
   - `templates/`: Drain3 miner (`MinerConfig` per dataset, `MaskAwareDrain`), causal per-event template ids
   - `analytics/`: overview, volume, read queries shared with the API
-  - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy so far)
+  - `detection/`: label-free detectors (`config.py` holds every threshold, hashed; record any change in `REVISIONS`), lifecycle and window detectors, read queries
+  - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy, detection P1/P2)
   - `storage/db.py`: DuckDB schema, versioned; derived tables are cleared on re-ingest
   - `api/`: FastAPI with read-only DB access
   - `cli.py`: Typer commands
@@ -31,7 +32,7 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
 - Lint: `.venv\Scripts\ruff check logpulse tests`
 - Frontend: `cd frontend; npm test; npm run typecheck; npm run build`
 - Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
-- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`
+- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`
 - Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
 
 ## Conventions

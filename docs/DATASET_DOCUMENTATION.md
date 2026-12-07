@@ -97,6 +97,12 @@ These assign each of 2,000 sampled lines to an event template. They are **not an
 
 OpenStack sessions: 2,069 VM instances (median 25 events, median lifetime about 44 s); 90,406 request IDs (median 1 line).
 
+## Detection inputs (Phase 3c)
+- **OpenStack VM builds** are reconstructed per `session_id` from milestone lines: "Attempting claim", "Claim successful", "Creating image", "VM Started", "Instance spawned successfully" and "Took N seconds to build instance". Phases: claim, prepare, boot, spawn. 2,065 builds complete; 50 are warm-up, 2,015 are scored (146 abnormal, 556 normal1, 1,313 normal2).
+- **Build time** ("Took N seconds") is a value *derived* from message text and is only used by the outcome detector, which fires at build end.
+- **Windows:** OpenStack 60 s bins (1,712 scored after 60 warm-up), BGL 1 h bins (3,450 scored after 168 warm-up). Only bins with events count.
+- **BGL scoring units:** a window is positive if any line in it carries an alert tag. Alert lines less than 1 h apart form one episode.
+
 ## Verified at ingestion (Phase 3a, schema v2)
 Every line becomes one row in `events`. `record_seq` points at the first line of a multi-line record, and `parse_status` is `ok`, `continuation`, `malformed` or `empty`. `logpulse ingest` prints the statistics, which are also served at `/api/datasets/{id}/ingestion`.
 

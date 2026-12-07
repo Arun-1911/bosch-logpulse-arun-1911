@@ -99,7 +99,7 @@ describe("App shell", () => {
 
   it("marks unbuilt views as not implemented instead of showing data", () => {
     mockFetch({});
-    renderAt("/anomalies");
+    renderAt("/incidents");
     expect(screen.getByText(/Not implemented yet/)).toBeInTheDocument();
   });
 });

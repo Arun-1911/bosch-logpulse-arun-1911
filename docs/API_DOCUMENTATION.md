@@ -7,7 +7,7 @@
   - `404` and `503` → `{"detail": "..."}`
   - `500` → `{"error": "internal_error", "detail": "..."}`
 
-## Implemented (Phases 2, 3a and 3b)
+## Implemented (Phases 2 and 3a–3c)
 
 ### `GET /api/health`
 Liveness and readiness.
@@ -62,12 +62,23 @@ All return `404` with the command to run when the dataset hasn't been analysed (
 | `GET /api/datasets/{id}/template-run` | `TemplateMiningRun` | Miner configuration, its hash, counts and timing |
 | `GET /api/datasets/{id}/evaluation/templates` | `TemplateEvaluation` | GA and FGA against both LogHub 2k annotation sets, in isolated and in-situ mode, the remaining grouping errors, and how the configuration was chosen. `404` until `logpulse evaluate-templates` has run |
 
+### Anomaly detection (Phase 3c)
+`404` with the command to run until `logpulse detect <id>` (or `evaluate-detection`) has run; `503` when the database doesn't exist. Scores are detector scores, **not probabilities**.
+
+| Endpoint | Response model | What it returns |
+|---|---|---|
+| `GET /api/datasets/{id}/detection-run` | `DetectionRun` | Detection configuration and its hash, the template configuration hash, warm-up (in words and as a time), units scored per unit type, and every detector that ran with its anomaly count (zero included) and whether it is a baseline |
+| `GET /api/datasets/{id}/anomalies` | `AnomalyPage` | Paged anomalies. Query: `detector`, `severity` (`low`, `medium`, `high`, `critical`; others give `422`), `include_baselines` (default `false`), `start`, `end` (ISO time, on `start_ts`), `sort` (`time` by detection time, or `score`), `limit` 1–500, `offset` |
+| `GET /api/datasets/{id}/anomalies/{anomaly_id}` | `AnomalyDetail` | One anomaly with its `metrics` (observed vs. baseline; seconds are derived from log timestamps), `detected_at` (when it would have fired in a time-ordered replay) and its evidence log lines resolved from `event_seq` (lifecycle detectors) or from the window's template / ERROR lines (window detectors). `404` for an unknown id |
+| `GET /api/datasets/{id}/evaluation/detection` | `DetectionEvaluation` | Per protocol (P1 causal, P2 fit-on-normal1), segment and detector: TP/FP/FN, precision and recall with 95 % Clopper–Pearson intervals, F1, the alert rate among non-positive units (the only figure for unlabelled segments), median lead time, recall at lifecycle checkpoints, BGL episode recall. Also the labelled units with derived timings and which detectors flagged them, ERROR lines found in unlabelled segments, and caveat notes. `404` until `logpulse evaluate-detection` has run |
+
+Anomaly ids are `"{detector}:{unit}"`, e.g. `lifecycle_phase_timing:544fd51c-…` or `template_burst:2005-06-26T10:00:00`; URL-encode the colon if your client requires it.
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/anomalies` | 3 | Anomalies (filters: detector, severity, time range) |
 | `GET /api/datasets/{id}/incidents`, `/incidents/{iid}` | 3 | Correlated incidents with evidence graph |
 | `GET /api/datasets/{id}/risk`, `/predictions` | 3 | Risk index, early warnings, precursors |
 | `GET /api/datasets/{id}/rca/{iid}` | 4 | Ranked root-cause hypotheses |

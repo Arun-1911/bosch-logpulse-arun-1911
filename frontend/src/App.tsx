@@ -1,11 +1,11 @@
 import { NavLink, Route, Routes } from "react-router";
+import { AnomaliesPage } from "./pages/AnomaliesPage";
 import { DatasetsPage } from "./pages/DatasetsPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlannedPage } from "./pages/PlannedPage";
 
 const planned = [
-  { path: "anomalies", title: "Anomalies", phase: "Phase 3", description: "Detected anomalies with scores and evidence." },
   { path: "incidents", title: "Incidents & correlation", phase: "Phase 3", description: "Correlated incidents and the evidence graph." },
   { path: "risk", title: "Prediction & risk", phase: "Phase 3", description: "Early warnings, precursors and risk index." },
   { path: "root-cause", title: "Root cause", phase: "Phase 4", description: "Ranked root-cause hypotheses with evidence chains." },
@@ -13,7 +13,7 @@ const planned = [
   { path: "advisor", title: "AI advisor", phase: "Phase 4", description: "Questions answered from stored analysis results." },
 ];
 
-const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Datasets" }, { path: "/explore", title: "Explore" }, ...planned.map((p) => ({ path: `/${p.path}`, title: p.title }))];
+const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Datasets" }, { path: "/explore", title: "Explore" }, { path: "/anomalies", title: "Anomalies" }, ...planned.map((p) => ({ path: `/${p.path}`, title: p.title }))];
 
 export function App() {
   return (
@@ -45,6 +45,7 @@ export function App() {
           <Route path="/" element={<OverviewPage />} />
           <Route path="/datasets" element={<DatasetsPage />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/anomalies" element={<AnomaliesPage />} />
           {planned.map((p) => (
             <Route key={p.path} path={`/${p.path}`} element={<PlannedPage {...p} />} />
           ))}

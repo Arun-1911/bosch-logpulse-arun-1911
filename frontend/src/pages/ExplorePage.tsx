@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { DatasetOverview, VolumeSeries } from "../api/types";
+import { DatasetTabs, useIngestedDataset } from "../components/DatasetTabs";
+import { Panel } from "../components/Panel";
 import { BarList } from "../components/explore/BarList";
 import { TemplateAccuracy } from "../components/explore/TemplateAccuracy";
 import { TemplatesTable } from "../components/explore/TemplatesTable";
@@ -11,11 +12,7 @@ import { EmptyState, ErrorState, Loading } from "../components/StateViews";
 import { fmtDuration, fmtInt, fmtPct, fmtTs } from "../lib/format";
 
 export function ExplorePage() {
-  const [params, setParams] = useSearchParams();
-  const datasets = useQuery({ queryKey: ["datasets"], queryFn: ({ signal }) => api.datasets(signal) });
-  const ingested = datasets.data?.filter((d) => d.ingested) ?? [];
-  const requested = params.get("ds");
-  const current = ingested.find((d) => d.dataset_id === requested)?.dataset_id ?? ingested[0]?.dataset_id;
+  const { datasets, ingested, current, select } = useIngestedDataset();
 
   return (
     <section className="space-y-6">
@@ -26,22 +23,7 @@ export function ExplorePage() {
             Log templates and exploratory analytics, computed from stored events only (labels are never used here).
           </p>
         </div>
-        {ingested.length > 0 && (
-          <div role="tablist" aria-label="Dataset" className="flex gap-1 rounded-lg bg-slate-100 p-1">
-            {ingested.map((d) => (
-              <button
-                key={d.dataset_id}
-                type="button"
-                role="tab"
-                aria-selected={d.dataset_id === current}
-                onClick={() => setParams({ ds: d.dataset_id })}
-                className={`rounded-md px-3 py-1 text-sm ${d.dataset_id === current ? "bg-white font-medium text-slate-900 shadow-sm" : "text-slate-600"}`}
-              >
-                {d.name}
-              </button>
-            ))}
-          </div>
-        )}
+        <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
       {datasets.isPending && <Loading label="Loading datasets…" />}
       {datasets.isError && <ErrorState error={datasets.error} onRetry={() => datasets.refetch()} />}
@@ -241,15 +223,5 @@ function GapsTable({ o }: { o: DatasetOverview }) {
         ))}
       </tbody>
     </table>
-  );
-}
-
-function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
-  return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      {subtitle && <p className="mb-3 text-xs text-slate-500">{subtitle}</p>}
-      {children}
-    </section>
   );
 }

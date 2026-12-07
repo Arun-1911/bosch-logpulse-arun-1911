@@ -190,6 +190,6 @@ def test_cli_analyse_and_evaluate(settings, monkeypatch):
 def test_analysis_code_never_reads_labels():
     """Leakage guard: only logpulse.evaluation, ingest and storage may mention ground truth."""
     root = pathlib.Path(logpulse.__file__).parent
-    for package in ("templates", "analytics", "api"):
+    for package in ("templates", "analytics", "detection", "api"):
         for path in (root / package).rglob("*.py"):
             assert "ground_truth" not in path.read_text(encoding="utf-8"), path

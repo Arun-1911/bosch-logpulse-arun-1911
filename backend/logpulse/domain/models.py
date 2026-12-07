@@ -81,6 +81,10 @@ class Anomaly(_Model):
     summary: str
     service: str | None = None
     component: str | None = None
+    detected_at: datetime | None = Field(
+        default=None, description="when the detector would have fired in a time-ordered replay"
+    )
+    metrics: dict[str, float] = Field(default_factory=dict, description="observed vs baseline values")
     evidence: list[EvidenceRef]
 
 
@@ -270,3 +274,101 @@ class TemplateEvaluation(_Model):
     results: list[GroupingResult]
     errors: list[GroupingError] = Field(description="in-situ grouping errors against the corrected set")
     selection_note: str
+
+
+# --- Phase 3c: anomaly detection and its evaluation -----------------------------------------
+
+
+class AnomalyPage(_Model):
+    total: int
+    items: list[Anomaly]
+
+
+class AnomalyDetail(_Model):
+    anomaly: Anomaly
+    events: list[EventSample] = Field(description="the evidence events, resolved from their event_seq")
+
+
+class DetectorSummary(_Model):
+    detector: str
+    unit_type: str
+    is_baseline: bool
+    anomalies: int
+    description: str
+
+
+class DetectionRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    template_config_hash: str
+    warmup: str = Field(description="what was excluded as warm-up, in words")
+    warmup_end: datetime | None = None
+    units_scored: dict[str, int] = Field(description="lifecycles or windows scored, per unit type")
+    detectors: list[DetectorSummary]
+    duration_s: float
+
+
+class Interval(_Model):
+    low: float
+    high: float
+
+
+class Rate(_Model):
+    k: int
+    n: int
+    value: float | None
+    ci95: Interval | None = Field(description="Clopper-Pearson exact interval")
+
+
+class DetectorScore(_Model):
+    protocol: Literal["P1", "P2"]
+    detector: str
+    unit_type: str
+    segment: str = Field(description="population scored, e.g. a log slice")
+    labelled: bool = Field(description="False: no labels here; flagged units are reported as an alert rate")
+    n_units: int
+    positives: int
+    flagged: int
+    tp: int
+    fp: int
+    fn: int
+    precision: Rate | None
+    recall: Rate | None
+    f1: float | None
+    alert_rate: Rate = Field(description="flagged / scored units among units not labelled positive")
+    median_lead_s: float | None = Field(description="median seconds from alert to build completion (TPs)")
+    recall_at_checkpoint: dict[str, float] = Field(default_factory=dict)
+    episode_recall: Rate | None = None
+
+
+class LabelledUnit(_Model):
+    unit_id: str
+    segment: str
+    scored: bool = Field(description="False if it started during the warm-up")
+    derived: dict[str, float] = Field(default_factory=dict, description="values derived from message text")
+    detections: dict[str, dict[str, float | None]] = Field(
+        description="detector -> {score, lead_s} for detectors that flagged it (protocol P1)"
+    )
+
+
+class UnlabelledFinding(_Model):
+    segment: str
+    template_id: str | None
+    template: str | None
+    level: str
+    count: int
+
+
+class DetectionEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    detection_config_hash: str
+    template_config_hash: str
+    protocols: dict[str, str] = Field(description="protocol id -> what it means")
+    warmup_end: datetime | None
+    scores: list[DetectorScore]
+    labelled_units: list[LabelledUnit]
+    unlabelled_findings: list[UnlabelledFinding]
+    notes: list[str]
