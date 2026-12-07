@@ -422,3 +422,99 @@ export interface IncidentQuery {
   limit?: number;
   offset?: number;
 }
+
+export interface Driver {
+  feature: string;
+  template_id: string | null;
+  value: number;
+  contribution: number;
+}
+
+export interface Forecast {
+  dataset_id: string;
+  scope: "system" | "session";
+  scope_id: string;
+  issued_at: string;
+  horizon_s: number | null;
+  target: string;
+  /** Model or detector score; not a probability. */
+  score: number | null;
+  /** Percentile of the score among earlier scores (0-100); not a probability. */
+  risk_index: number | null;
+  warning: boolean;
+  drivers: Driver[];
+  evidence: EvidenceRef[];
+}
+
+export interface ForecastPage {
+  total: number;
+  items: Forecast[];
+}
+
+export interface RiskPoint {
+  issued_at: string;
+  risk_index: number | null;
+  warning: boolean;
+}
+
+export interface RiskSeries {
+  dataset_id: string;
+  warning_threshold: number;
+  points: RiskPoint[];
+}
+
+export interface Precursor {
+  template_id: string;
+  template: string;
+  present: number;
+  followed: number;
+  /** null: no onset ever followed a quiet hour without the template (unbounded). */
+  relative_risk: number | null;
+  p_value: number;
+  q_value: number;
+  evidence: EvidenceRef[];
+}
+
+export interface PredictionRun {
+  dataset_id: string;
+  generated_at: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  method: string;
+  target_definition: string;
+  horizon_s: number | null;
+  forecasts: number;
+  first_forecast_at: string | null;
+  retrains: number;
+  warnings: number;
+  target_events: number;
+  base_rate: number | null;
+  precursors: Precursor[];
+  notes: string[];
+  duration_s: number;
+}
+
+export interface LeadTimeScore {
+  method: string;
+  threshold: number | null;
+  against: "labels" | "derived_target";
+  segment: string;
+  labelled: boolean;
+  forecasts: number;
+  warnings: number;
+  precision: Rate | null;
+  recall: Rate | null;
+  base_rate: number | null;
+  lift: number | null;
+  warnings_per_day: number | null;
+  median_lead_s: number | null;
+  lead_quartiles_s: number[];
+}
+
+export interface PredictionEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  prediction_config_hash: string;
+  scores: LeadTimeScore[];
+  notes: string[];
+}

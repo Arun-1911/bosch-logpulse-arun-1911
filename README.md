@@ -4,7 +4,7 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: Phase 3d (correlation and evidence graph) complete.**
+> **Project status: Phase 3e (prediction and risk) complete.**
 > **Working now:**
 > - Verified dataset acquisition
 > - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
@@ -12,12 +12,13 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 > - Exploratory analytics: volume over time, distributions, sessions, gaps, template concentration
 > - Anomaly detection replayed in time order: OpenStack VM build-phase timing flags all 4 labelled builds (4/4, 95 % CI [0.40, 1.00]; precision 4/5) a median 21 s before the build ends; on BGL the ERROR baseline is stronger, and that is reported
 > - Correlation: anomalies grouped into incidents by shared VM or request id, or closeness in time plus a shared template, location or service; each incident has an evidence graph ("correlation, not causation"). All 4 labelled OpenStack builds land in 3 incidents
-> - Normalised event contract (schema v5) and DuckDB storage
-> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation, incidents, evidence graphs, correlation evaluation
-> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals) and Incidents (grouping reasons, interactive evidence graph)
+> - Prediction replayed in time order: OpenStack early warnings precede all 5 derived slow builds (median 16 s before the build ends; 4/4 labelled). The BGL rolling-origin forecaster beats chance on its own label-free target (lift 1.75) but **not** on the alert labels (lift 0.94); both are reported. The risk index is a percentile, not a probability
+> - Normalised event contract (schema v6) and DuckDB storage
+> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation, incidents, evidence graphs, correlation evaluation, forecasts, risk series, prediction evaluation
+> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals), Incidents (grouping reasons, interactive evidence graph) and Prediction & risk (risk timeline, warnings with drivers, precursors, evaluation against labels and baseline)
 > - CI configuration and tests
 >
-> **Not built yet:** prediction, root cause, recommendations, the advisor and their views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Not built yet:** root cause, recommendations, the advisor and their views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -46,7 +47,7 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 | Templates and exploration | Online Drain3 mining (causal ids), accuracy on LogHub 2k annotations; volume, distributions, sessions, gaps | ✅ |
 | Anomaly detection | Lifecycle-phase timing (robust z, causal baseline), unseen sequence transitions, template bursts and new templates; ERROR baseline for comparison; thresholds fixed without labels | ✅ |
 | Correlation | Incidents from shared session, request, template, location or service plus time; evidence graph labelled "correlation, not causation" | ✅ |
-| Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ⏳ |
+| Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ✅ |
 | Root cause and recommendations | Phase localisation and ranked hypotheses with uncertainty; every recommendation cites evidence | ⏳ |
 | AI advisor | Single tool-using agent over stored results (Claude API), plus an offline deterministic mode | ⏳ |
 | Dashboard | React + ECharts + Cytoscape; every view backed by API data | 🟡 |
@@ -78,7 +79,7 @@ The setup script:
 1. Creates `backend/.venv` and installs the pinned dependencies (`backend/requirements.lock`).
 2. Runs `npm ci` in `frontend/`.
 3. Downloads OpenStack (5 MB) and BGL (55 MB) from Zenodo, verifies their official MD5 checksums, and extracts them to `data/raw/<id>/`, each with a `PROVENANCE.json`.
-4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL), then runs and evaluates the anomaly detectors and the correlation (`detect all`, `evaluate-detection all`, `correlate all`, `evaluate-correlation all`, a few seconds each).
+4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL), then runs and evaluates the anomaly detectors and the correlation (`detect all`, `evaluate-detection all`, `correlate all`, `evaluate-correlation all`, `predict all`, `evaluate-prediction all`, a few seconds each except BGL prediction at about 20 s).
 5. Downloads the 2k template annotations from GitHub and scores template accuracy.
 
 **If Zenodo is slow:** downloads resume automatically. You can also download the archive yourself and point the tool at it; it is still checksum-verified:
@@ -118,6 +119,8 @@ npm --prefix frontend run dev
 | `logpulse evaluate-detection [id\|all]` | Score detectors against the labels (P1/P2, 95 % intervals) |
 | `logpulse correlate [id\|all]` | Group anomalies into incidents with evidence graphs |
 | `logpulse evaluate-correlation [id\|all]` | Check incidents against the labels (95 % intervals) |
+| `logpulse predict [id\|all]` | Issue forecasts in time order (BGL rolling origin; OpenStack in-build early warning) |
+| `logpulse evaluate-prediction [id\|all]` | Precision, recall, lift and lead time against labels and the derived target (95 % intervals) |
 | `logpulse serve` | Run the API |
 
 ## Testing

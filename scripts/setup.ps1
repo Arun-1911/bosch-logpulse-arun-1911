@@ -45,5 +45,10 @@ if (-not $SkipData) {
     if ($LASTEXITCODE -ne 0) { throw "correlate failed" }
     & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-correlation all
     if ($LASTEXITCODE -ne 0) { throw "evaluate-correlation failed" }
+    Write-Host "== Prediction =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" predict all
+    if ($LASTEXITCODE -ne 0) { throw "predict failed" }
+    & "$root\backend\.venv\Scripts\logpulse.exe" evaluate-prediction all
+    if ($LASTEXITCODE -ne 0) { throw "evaluate-prediction failed" }
 }
 Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

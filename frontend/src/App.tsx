@@ -5,14 +5,9 @@ import { DatasetsPage } from "./pages/DatasetsPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlannedPage } from "./pages/PlannedPage";
+import { PredictionPage } from "./pages/PredictionPage";
 
 const planned = [
-  {
-    path: "risk",
-    title: "Prediction & risk",
-    phase: "Phase 3",
-    description: "Early warnings, precursors and risk index.",
-  },
   {
     path: "root-cause",
     title: "Root cause",
@@ -39,6 +34,7 @@ const nav = [
   { path: "/explore", title: "Explore" },
   { path: "/anomalies", title: "Anomalies" },
   { path: "/incidents", title: "Incidents & correlation" },
+  { path: "/risk", title: "Prediction & risk" },
   ...planned.map((p) => ({ path: `/${p.path}`, title: p.title })),
 ];
 
@@ -79,6 +75,7 @@ export function App() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/anomalies" element={<AnomaliesPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/risk" element={<PredictionPage />} />
           {planned.map((p) => (
             <Route
               key={p.path}

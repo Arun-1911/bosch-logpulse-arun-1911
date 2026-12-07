@@ -249,6 +249,57 @@ def evaluate_correlation_cmd(
 
 
 @app.command()
+def predict(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Issue forecasts in time order (BGL rolling origin; OpenStack in-build early warning)."""
+    from logpulse.prediction.pipeline import predict_dataset
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"predicting {ds} ...")
+        try:
+            get_spec(ds)
+            run = predict_dataset(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(
+            f"  {run.forecasts:,} forecasts, {run.warnings:,} warnings, {run.target_events:,} target events, "
+            f"{run.retrains} model fits ({run.duration_s}s, config {run.config_hash})"
+        )
+        for p in run.precursors[:5]:
+            typer.echo(
+                f"  precursor {p.template_id:6s} RR "
+                f"{f'{p.relative_risk:.1f}' if p.relative_risk is not None else 'unbounded'} "
+                f"({p.followed}/{p.present}) q {p.q_value:.3f}"
+            )
+
+
+@app.command("evaluate-prediction")
+def evaluate_prediction_cmd(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+) -> None:
+    """Score forecasts: precision, recall, lift over the base rate, lead time (95% intervals)."""
+    from logpulse.evaluation.prediction import evaluate_prediction
+
+    s = get_settings()
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        try:
+            get_spec(ds)
+            ev = evaluate_prediction(ds, s)
+        except (LookupError, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(f"{ds}:")
+        for r in ev.scores:
+            p, c = r.precision, r.recall
+            typer.echo(
+                f"  {r.against:14s} {r.segment:22s} {r.method[:44]:44s} warnings {r.warnings:5,} "
+                f"precision {p.k}/{p.n} recall {c.k}/{c.n} lift {r.lift if r.lift is not None else '-'}"
+                + (f" lead {r.median_lead_s}s" if r.median_lead_s is not None else "")
+            )
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

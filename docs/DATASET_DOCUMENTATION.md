@@ -107,6 +107,11 @@ OpenStack sessions: 2,069 VM instances (median 25 events, median lifetime about 
 - **OpenStack:** `session_id` (VM instance) and `request_id`. 4,133 request ids co-occur with a VM session; 4,132 of them with exactly one VM, and one (`req-3ea4052c-…`) with 2,066, a shared context id that is excluded. Each VM's request ids also appear on one nova-api line (4,129 lines), which links compute and API logs.
 - **BGL:** `host` (node location, e.g. `R02-M1-N0-C:J12-U11`) is present on 4,631,304 lines and compared at rack-midplane level (`R02-M1`).
 
+## Prediction targets (Phase 3e)
+- **BGL, label-free target:** an hour with at least one ERROR/CRITICAL line (logger severity, not the alert label) after at least one quiet hour is a *severe-activity onset*. 479 onsets fall in the scored period (from 2005-06-13 15:00, after 168 h of history), a base rate of 9.3 % of forecast hours. Label events for evaluation are starts of alert episodes: 511 in the same period.
+- **OpenStack, label-free target:** a build whose derived build time ("Took N seconds") exceeds its causal threshold. 5 such builds, all in the abnormal slice; 4 of them are the labelled instances.
+- Hours with no log lines (BGL collection gaps) get no forecast.
+
 ## Verified at ingestion (Phase 3a, schema v2)
 Every line becomes one row in `events`. `record_seq` points at the first line of a multi-line record, and `parse_status` is `ok`, `continuation`, `malformed` or `empty`. `logpulse ingest` prints the statistics, which are also served at `/api/datasets/{id}/ingestion`.
 

@@ -33,5 +33,8 @@ if [ "${1:-}" != "--skip-data" ]; then
   echo "== Correlation =="
   "$bin/logpulse" correlate all
   "$bin/logpulse" evaluate-correlation all
+  echo "== Prediction =="
+  "$bin/logpulse" predict all
+  "$bin/logpulse" evaluate-prediction all
 fi
 echo "Setup complete. Start the app with: scripts/dev.sh"

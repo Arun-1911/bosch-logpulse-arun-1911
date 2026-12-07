@@ -7,7 +7,7 @@
   - `404` and `503` → `{"detail": "..."}`
   - `500` → `{"error": "internal_error", "detail": "..."}`
 
-## Implemented (Phases 2 and 3a–3d)
+## Implemented (Phases 2 and 3a–3e)
 
 ### `GET /api/health`
 Liveness and readiness.
@@ -84,12 +84,21 @@ Anomaly ids are `"{detector}:{unit}"`, e.g. `lifecycle_phase_timing:544fd51c-…
 | `GET /api/datasets/{id}/incidents/{incident_id}` | `IncidentDetail` | The incident, its member anomalies and its `EvidenceGraph`: nodes (incident, anomaly, VM session, request, template, log line, location) and edges (`contains`, `about`, `uses_request`, `logged_by`, `involves`, `located_on`, `evidenced_by`, `correlated_with` with basis), a `truncated` flag and the caveat that edges are correlation, not causation. `404` for an unknown id |
 | `GET /api/datasets/{id}/evaluation/correlation` | `CorrelationEvaluation` | Per segment: anomalies, incidents, anomalies per incident, incidents matching a label and labelled positives covered (95 % Clopper–Pearson), and which incident holds each labelled OpenStack instance. `404` until `logpulse evaluate-correlation` has run |
 
+### Prediction and risk (Phase 3e)
+`404` with the command to run until `logpulse predict <id>` has run (rerunning `detect` on OpenStack clears its forecasts); `503` without a database. Scores and the risk index are **not probabilities**.
+
+| Endpoint | Response model | What it returns |
+|---|---|---|
+| `GET /api/datasets/{id}/prediction-run` | `PredictionRun` | Method and target in words, configuration and its hash, horizon (`null` for OpenStack: until the build ends), scored forecasts, first forecast time, model fits, warnings, target events in the scored period, base rate, BGL precursor screen (`Precursor`: template, quiet hours present and followed, relative risk or `null` when unbounded, p and Benjamini–Hochberg q, evidence) and notes |
+| `GET /api/datasets/{id}/forecasts` | `ForecastPage` | Stored forecasts in issue order. Query: `warnings_only` (default `true`), `start`, `end`, `limit` 1–500, `offset`. Each `Forecast` has scope (`system` for BGL, `session` = VM build for OpenStack), `issued_at`, horizon, target, score, `risk_index` (0–100 percentile among earlier scores; `null` for OpenStack and while score history is short), `warning`, `drivers` (feature, template id, raw value, contribution = standardised value × weight) and `evidence`. BGL warm-up hours are stored with a null score |
+| `GET /api/datasets/{id}/risk` | `RiskSeries` | The warning threshold and one point per scored hour (`issued_at`, `risk_index`, `warning`). Empty for OpenStack |
+| `GET /api/datasets/{id}/evaluation/prediction` | `PredictionEvaluation` | One `LeadTimeScore` per method, threshold, target (`labels` or `derived_target`) and segment: warnings, precision and recall (95 % Clopper–Pearson), base rate, lift, warnings per day, median lead time and quartiles; notes on how events and lead are defined. `404` until `logpulse evaluate-prediction` has run |
+
 ## Planned (later phases)
 These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/risk`, `/predictions` | 3 | Risk index, early warnings, precursors |
 | `GET /api/datasets/{id}/rca/{iid}` | 4 | Ranked root-cause hypotheses |
 | `GET /api/datasets/{id}/recommendations` | 4 | Evidence-linked recommendations |
 | `GET /api/datasets/{id}/evaluation` | 3–5 | Metrics with confidence intervals |

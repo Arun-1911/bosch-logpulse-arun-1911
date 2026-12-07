@@ -468,3 +468,112 @@ class CorrelationEvaluation(_Model):
         default_factory=dict, description="labelled unit -> incident containing it (OpenStack)"
     )
     notes: list[str]
+
+
+# --- Phase 3e: prediction ---------------------------------------------------------------------
+
+
+class Driver(_Model):
+    """One feature's contribution to a forecast score (standardised value x model weight)."""
+
+    feature: str
+    template_id: str | None = None
+    value: float = Field(description="raw feature value at the forecast origin")
+    contribution: float
+
+
+class Forecast(_Model):
+    dataset_id: str
+    scope: Literal["system", "session"]
+    scope_id: str
+    issued_at: datetime = Field(description="when the forecast could have been made in a time-ordered replay")
+    horizon_s: float | None = Field(description="look-ahead window; None = until the build ends")
+    target: str = Field(description="what is forecast, in words")
+    score: float | None = Field(description="model or detector score; NOT a probability")
+    risk_index: float | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="percentile of this score among earlier scores; not a probability",
+    )
+    warning: bool
+    drivers: list[Driver] = Field(default_factory=list)
+    evidence: list[EvidenceRef] = Field(default_factory=list)
+
+
+class ForecastPage(_Model):
+    total: int
+    items: list[Forecast]
+
+
+class RiskPoint(_Model):
+    issued_at: datetime
+    risk_index: float | None
+    warning: bool
+
+
+class RiskSeries(_Model):
+    dataset_id: str
+    warning_threshold: float
+    points: list[RiskPoint]
+
+
+class Precursor(_Model):
+    template_id: str
+    template: str
+    present: int = Field(description="quiet hours in which the template appeared")
+    followed: int = Field(
+        description="... of which were followed by a severe-activity onset within the horizon"
+    )
+    relative_risk: float | None = Field(
+        description="P(onset | present) / P(onset | absent); null when no onset followed an absent hour"
+    )
+    p_value: float
+    q_value: float = Field(description="Benjamini-Hochberg adjusted")
+    evidence: list[EvidenceRef]
+
+
+class PredictionRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    method: str
+    target_definition: str
+    horizon_s: float | None
+    forecasts: int = Field(description="scored forecasts (warm-up hours are stored with a null score)")
+    first_forecast_at: datetime | None
+    retrains: int
+    warnings: int
+    target_events: int = Field(
+        description="label-free target events (onsets / slow builds) in the scored period"
+    )
+    base_rate: float | None = Field(description="share of forecasts whose window contained a target event")
+    precursors: list[Precursor] = Field(default_factory=list)
+    notes: list[str]
+    duration_s: float
+
+
+class LeadTimeScore(_Model):
+    method: str = Field(description="model at a risk threshold, or a baseline")
+    threshold: float | None
+    against: Literal["labels", "derived_target"]
+    segment: str
+    labelled: bool
+    forecasts: int
+    warnings: int
+    precision: Rate | None = Field(description="warnings whose window contains an event")
+    recall: Rate | None = Field(description="events preceded by at least one warning")
+    base_rate: float | None = Field(description="share of all forecast windows containing an event")
+    lift: float | None = Field(description="precision / base_rate")
+    warnings_per_day: float | None
+    median_lead_s: float | None
+    lead_quartiles_s: list[float] = Field(default_factory=list)
+
+
+class PredictionEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    prediction_config_hash: str
+    scores: list[LeadTimeScore]
+    notes: list[str]
