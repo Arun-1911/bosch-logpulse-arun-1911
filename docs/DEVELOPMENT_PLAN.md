@@ -1,0 +1,40 @@
+# Development Plan
+
+## Branching
+- `main`: releasable milestones only.
+- `develop`: integration branch.
+- `feature/<topic>`: one branch per milestone, merged into `develop` after tests pass.
+- Commit messages use the `feat: / fix: / refactor: / docs: / test: / chore:` prefixes.
+
+## Milestones
+
+| # | Milestone | Branch | Exit criteria | Status |
+|---|---|---|---|---|
+| 1 | Research, dataset comparison, proposal | – | Approved stack and datasets | ✅ 2026-12-07 |
+| 2 | Foundation: repo, contracts, verified fetch, storage, API skeleton, UI shell, CI, docs | `feature/foundation` | All checks green; app starts | ✅ 2026-12-07 |
+| 3a | Ingestion and parsing for OpenStack and BGL (multi-line records, malformed lines, stats) | `feature/ingestion` | Contract passes on full data; counts reconcile with DATASET_DOCUMENTATION | ⏳ |
+| 3b | Template mining (online Drain) and exploratory analytics | `feature/analytics` | Template accuracy checked against LogHub 2k annotations | ⏳ |
+| 3c | Anomaly detection: lifecycle timing, sequence, volume, rules; causal replay protocol | `feature/anomaly-detection` | P1/P2 metrics with confidence intervals; ERROR-only baseline compared | ⏳ |
+| 3d | Correlation: incidents and evidence graph | `feature/correlation` | Every incident cites evidence; correlation basis shown | ⏳ |
+| 3e | Prediction: OpenStack early warning and precursors; BGL rolling-origin forecasting; risk index | `feature/prediction` | Lead-time and false-alarm metrics; no future-data leakage (tested) | ⏳ |
+| 4a | Root cause and recommendations | `feature/rca` | Ranked hypotheses with uncertainty; every recommendation cites evidence | ⏳ |
+| 4b | AI advisor (tool-using agent plus offline mode) | `feature/ai-advisor` | Answers cite stored evidence; refuses unsupported claims | ⏳ |
+| 4c | Dashboard views for every capability | `feature/dashboard` | All views on real API data, with loading, error and empty states | ⏳ |
+| 5 | Integration, end-to-end tests, clean-clone reproducibility | `feature/hardening` | Playwright end-to-end green; README steps verified from scratch | ⏳ |
+| 6 | Final evaluation and demo script | `feature/final-eval` | FINAL_EVALUATION.md complete with measured results | ⏳ |
+| opt | Hadoop root-cause validation (only once everything above is done) | `feature/hadoop` | Fault-class accuracy reported | optional |
+
+## Feature checklist (mandatory requirements)
+
+| Requirement | Status |
+|---|---|
+| A. Data ingestion | 🟡 Verified fetch and storage done; parsers pending |
+| B. Parsing and normalisation | 🟡 Schema and contract done; parsers pending |
+| C. Exploratory analytics | ⏳ |
+| D. Anomaly detection | ⏳ |
+| E. Event correlation | ⏳ |
+| F. Predictive incident intelligence | ⏳ |
+| G. Root-cause investigation | ⏳ |
+| H. Recommendations | ⏳ |
+| I. AI advisor | ⏳ |
+| J. Interactive dashboard | 🟡 Shell, overview and datasets views done |

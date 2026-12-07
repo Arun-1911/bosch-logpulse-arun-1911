@@ -1,0 +1,147 @@
+# Architecture
+
+**Status legend:**
+- ✅ Implemented and tested
+- 🟡 Interface defined, logic pending
+- ⏳ Planned (later phase)
+
+## 1. Style: modular monolith plus single-page app
+LogPulse is **one Python package** (`backend/logpulse`) with strict internal module boundaries, plus a **React single-page app** (`frontend`).
+
+**Why this shape:**
+- The data is under 1 GB.
+- The analysis is batch-oriented.
+- One developer must be able to run, test and demonstrate the whole system on a laptop.
+
+**Why not microservices:** they would add network failure modes, deployment overhead and versioning between services, with no scaling benefit at this size. The module boundaries below are drawn so that a module *could* be split into its own service later if needed.
+
+**Key rule:** analysis runs **offline as a reproducible batch** and writes its results to DuckDB. The API and the AI advisor only **read stored results**. No analysis number is ever made up at request time.
+
+## 2. Components
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    Z[(Zenodo LogHub archives)]
+  end
+  subgraph Backend["backend/logpulse (Python)"]
+    DS[datasets<br/>registry + verified fetch ✅]
+    IN[ingest<br/>parser contract ✅<br/>OpenStack/BGL parsers ⏳]
+    TM[templates<br/>online Drain ⏳]
+    AN[analytics<br/>exploratory stats ⏳]
+    DET[detection<br/>timing · sequence · volume · rules ⏳]
+    COR[correlation<br/>incidents + evidence graph ⏳]
+    PRED[prediction<br/>early warning · precursors · risk ⏳]
+    RCA[rca<br/>ranked hypotheses ⏳]
+    REC[recommend<br/>evidence-linked actions ⏳]
+    EV[evaluation<br/>only module that reads labels ⏳]
+    ST[(storage: DuckDB ✅)]
+    API[api: FastAPI ✅ health, datasets]
+    ADV[advisor<br/>tool-using agent + offline mode ⏳]
+  end
+  UI[frontend: React SPA ✅ shell]
+
+  Z --> DS --> IN --> ST
+  ST --> TM --> DET --> COR --> PRED --> RCA --> REC --> ST
+  ST --> AN --> ST
+  ST --> EV
+  ST --> API --> UI
+  ADV --> ST
+  API --> ADV
+```
+
+| Module | Responsibility | May depend on | Status |
+|---|---|---|---|
+| `config` | Settings from environment / `.env` | – | ✅ |
+| `domain` | Normalised event schema and validated result models (`Anomaly`, `Incident`, `RiskAssessment`, `Recommendation`, `EvidenceRef`) | – | ✅ |
+| `datasets` | Official dataset catalogue (URL, MD5, size); resumable, verified download; safe extraction; provenance manifest | config | ✅ |
+| `ingest` | `DatasetParser` protocol, parser registry, `validate_output` contract checks | domain | ✅ contract / ⏳ parsers |
+| `storage` | DuckDB schema (versioned), atomic per-dataset replace, status queries | domain | ✅ |
+| `templates`, `analytics`, `detection`, `correlation`, `prediction`, `rca`, `recommend` | Analysis pipeline stages | domain, storage | ⏳ |
+| `evaluation` | Metrics against ground truth; the **only** reader of the `ground_truth` table | all | ⏳ |
+| `advisor` | Typed read-only tools over stored results; LLM mode and offline mode | storage, domain | ⏳ |
+| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets) |
+| `cli` | `fetch`, `init-db`, `serve`, `datasets` (later: `ingest`, `analyse`, `evaluate`) | everything | ✅ |
+
+**Dependencies point one way.** The domain layer imports nothing from LogPulse. Analysis modules never import the API or the frontend.
+
+## 3. Data model
+
+```mermaid
+erDiagram
+  datasets ||--o{ events : contains
+  datasets ||--o{ ground_truth : "labels (evaluation only)"
+  datasets {
+    varchar dataset_id PK
+    timestamp ingested_at
+    bigint event_count
+    varchar stats_json
+  }
+  events {
+    varchar dataset_id
+    bigint event_seq "chronological order"
+    varchar source_file "provenance"
+    bigint line_no "provenance"
+    timestamp ts
+    varchar level "normalised"
+    varchar raw_level
+    varchar service
+    varchar component
+    varchar host
+    bigint pid
+    varchar session_id
+    varchar request_id
+    varchar message
+    varchar raw "untouched original line"
+  }
+  ground_truth {
+    varchar dataset_id
+    varchar unit_type
+    varchar unit_id
+    varchar label
+    varchar category
+    varchar provenance
+  }
+```
+
+**Invariants**, enforced by `ingest.validate_output` and by tests:
+- One row per original line.
+- `(source_file, line_no)` is unique and never null.
+- `event_seq` is unique and in chronological order.
+- Fields a dataset doesn't provide stay null. They are never invented.
+- Severity is normalised to `DEBUG/INFO/WARNING/ERROR/CRITICAL/UNKNOWN`, while `raw_level` keeps the original spelling.
+
+**Labels live in their own table.** Detectors never read `ground_truth`. This is the main structural control against label leakage.
+
+Analysis-result tables (anomalies, incidents, evidence edges, predictions, recommendations, evaluation runs) will be added as schema versions 2 and later, as each phase lands.
+
+## 4. Data flow and evaluation protocol
+1. **Fetch:** `logpulse fetch` downloads the archive (resuming with HTTP Range), verifies size and the official MD5, extracts only the expected files, and writes `PROVENANCE.json` with SHA-256 for each file.
+2. **Ingest** (Phase 3): a dataset parser turns raw files into the event table and ground truth, then `validate_output` checks it. `storage.replace_dataset` swaps the dataset's rows atomically, in one transaction.
+3. **Analyse** (Phase 3–4): stages run in **global time order**. Baselines at time *t* use only data from before *t*: expanding window, templates mined online, thresholds fixed in advance or set during warm-up. See [DATASET_COMPARISON.md §9](DATASET_COMPARISON.md).
+4. **Evaluate:** the only step that joins findings to labels. It writes metrics with confidence intervals, plus the configuration hash and cut-off times.
+5. **Serve:** FastAPI reads DuckDB in read-only mode. The SPA and the advisor use the same endpoints and tools.
+
+## 5. Failure handling
+
+| Failure | Behaviour |
+|---|---|
+| Zenodo slow or connection dropped | Resume with Range; retries (default 8); restart from scratch if the server ignores Range; reject on size or MD5 mismatch ✅ |
+| Tampered or unofficial archive | Rejected by MD5 check ✅ |
+| Path traversal in an archive | Names flattened to base names, so nothing is written outside the target folder ✅ |
+| Parser output breaks the contract | `ContractViolation` listing every problem; nothing stored ✅ |
+| Error part-way through ingest | Transaction rolled back; the previous dataset version stays intact ✅ |
+| Database not created yet | `/api/health` reports `degraded/missing` with the fix; data endpoints return 503 ✅ |
+| Invalid request | 422 with structured detail; unknown dataset returns 404 ✅ |
+| Unhandled server error | Logged, returns JSON 500 ✅ |
+| API unreachable from the UI | Error state with a retry button and a hint to start the backend ✅ |
+| No LLM key | The advisor falls back to offline mode ⏳ |
+
+## 6. Extending LogPulse
+- **New dataset:**
+  1. Add a `DatasetSpec` to `datasets/registry.py`.
+  2. Implement a `DatasetParser` and register it with `@register_parser("<id>")`.
+  3. The contract tests apply automatically.
+  4. Analysis stays scoped to that `dataset_id`.
+- **New detector:** implement the detector interface (Phase 3) and emit `Anomaly` models with `EvidenceRef`s. Correlation and the UI pick it up from storage.
+- **New API view:** add a router under `api/routes`, with response models from `domain`.
