@@ -51,3 +51,4 @@ Or run each part on its own:
 | Date | Backend | Coverage | Frontend | Build |
 |---|---|---|---|---|
 | 2026-12-07 (Phase 2) | 48 passed, 0 failed (ruff clean) | 85 % of `logpulse` (CLI not yet covered) | 6 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (GitHub CI) | Run 47798325432 on `develop`: backend job and frontend job both green (Ubuntu, Python 3.13, Node 24). The first run failed on a Linux-only packaging error, fixed in 03b097b. | – | – | – |

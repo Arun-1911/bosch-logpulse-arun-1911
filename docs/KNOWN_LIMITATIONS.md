@@ -17,7 +17,6 @@ This list is kept current as the project progresses.
 - **Docker is not available** on the development machine. The supported path is the native setup scripts. No container setup is claimed to work.
 - **The AI advisor's LLM mode needs `ANTHROPIC_API_KEY`.** Without it, the advisor uses its offline deterministic mode (Phase 4).
 - **Drain3 0.9.11 is an older package.** If it misbehaves on Python 3.13, an in-house Drain implementation will replace it.
-- **CI is configured but has not run yet**, because the repository hasn't been pushed to GitHub.
 
 ## Not implemented yet
 See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.
