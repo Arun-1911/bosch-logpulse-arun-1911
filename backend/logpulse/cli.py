@@ -63,6 +63,28 @@ def init_db() -> None:
 
 
 @app.command()
+def ingest(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
+    """Parse raw files, validate the event contract and store events + ground truth in DuckDB."""
+    from logpulse.ingest.common import UnknownLogFormat
+    from logpulse.ingest.pipeline import ingest_dataset
+
+    s = get_settings()
+    targets = list(DATASETS) if dataset == "all" else [dataset]
+    for ds in targets:
+        typer.echo(f"ingesting {ds} ...")
+        try:
+            st = ingest_dataset(ds, s)
+        except (FileNotFoundError, UnknownLogFormat, KeyError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        typer.echo(
+            f"  {st.events_parsed:,} lines -> events | malformed {st.malformed} | continuation "
+            f"{st.continuation_lines} | duplicates {st.duplicates} | out-of-order {st.out_of_order} | "
+            f"ground-truth units {st.ground_truth_units:,} | {st.first_ts} -> {st.last_ts} | {st.duration_s}s"
+        )
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

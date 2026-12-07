@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | 1 | Research, dataset comparison, proposal | – | Approved stack and datasets | ✅ 2026-12-07 |
 | 2 | Foundation: repo, contracts, verified fetch, storage, API skeleton, UI shell, CI, docs | `feature/foundation` | All checks green; app starts | ✅ 2026-12-07 |
-| 3a | Ingestion and parsing for OpenStack and BGL (multi-line records, malformed lines, stats) | `feature/ingestion` | Contract passes on full data; counts reconcile with DATASET_DOCUMENTATION | ⏳ |
+| 3a | Ingestion and parsing for OpenStack and BGL (multi-line records, malformed lines, stats) | `feature/ingestion` | Contract passes on full data; counts reconcile with DATASET_DOCUMENTATION | ✅ 2026-12-07 |
 | 3b | Template mining (online Drain) and exploratory analytics | `feature/analytics` | Template accuracy checked against LogHub 2k annotations | ⏳ |
 | 3c | Anomaly detection: lifecycle timing, sequence, volume, rules; causal replay protocol | `feature/anomaly-detection` | P1/P2 metrics with confidence intervals; ERROR-only baseline compared | ⏳ |
 | 3d | Correlation: incidents and evidence graph | `feature/correlation` | Every incident cites evidence; correlation basis shown | ⏳ |
@@ -28,8 +28,8 @@
 
 | Requirement | Status |
 |---|---|
-| A. Data ingestion | 🟡 Verified fetch and storage done; parsers pending |
-| B. Parsing and normalisation | 🟡 Schema and contract done; parsers pending |
+| A. Data ingestion | ✅ Verified fetch; both datasets ingested in full; statistics in API and UI |
+| B. Parsing and normalisation | ✅ OpenStack and BGL parsers; multi-line records; malformed lines kept and counted (template mining is 3b) |
 | C. Exploratory analytics | ⏳ |
 | D. Anomaly detection | ⏳ |
 | E. Event correlation | ⏳ |
@@ -37,4 +37,4 @@
 | G. Root-cause investigation | ⏳ |
 | H. Recommendations | ⏳ |
 | I. AI advisor | ⏳ |
-| J. Interactive dashboard | 🟡 Shell, overview and datasets views done |
+| J. Interactive dashboard | 🟡 Shell, overview and datasets views (with ingestion statistics); responsive down to phone width |

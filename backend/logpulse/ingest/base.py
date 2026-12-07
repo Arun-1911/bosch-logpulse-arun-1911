@@ -13,7 +13,7 @@ from typing import Protocol
 
 import polars as pl
 
-from logpulse.domain.events import EVENT_SCHEMA, GROUND_TRUTH_SCHEMA, Level
+from logpulse.domain.events import EVENT_SCHEMA, GROUND_TRUTH_SCHEMA, Level, ParseStatus
 from logpulse.domain.models import IngestStats
 
 
@@ -56,6 +56,7 @@ def registered_parsers() -> list[str]:
 
 
 _VALID_LEVELS = {lv.value for lv in Level}
+_VALID_STATUS = {s.value for s in ParseStatus}
 
 
 def validate_output(out: ParseOutput) -> None:
@@ -69,9 +70,17 @@ def validate_output(out: ParseOutput) -> None:
     if not problems and ev.height:
         if ev["dataset_id"].n_unique() != 1 or ev["dataset_id"][0] != out.stats.dataset_id:
             problems.append("events must contain exactly one dataset_id matching stats.dataset_id")
-        for col in ("source_file", "line_no", "raw", "event_seq"):
+        for col in ("source_file", "line_no", "raw", "event_seq", "record_seq", "parse_status"):
             if ev[col].null_count():
-                problems.append(f"provenance column '{col}' has nulls")
+                problems.append(f"required column '{col}' has nulls")
+        bad_status = set(ev["parse_status"].drop_nulls().unique()) - _VALID_STATUS
+        if bad_status:
+            problems.append(f"unknown parse_status values: {sorted(bad_status)}")
+        if (ev["record_seq"] > ev["event_seq"]).any():
+            problems.append("record_seq must not point forward (record_seq > event_seq)")
+        heads = set(ev.filter(pl.col("record_seq") == pl.col("event_seq"))["event_seq"])
+        if set(ev["record_seq"].drop_nulls().unique()) - heads:
+            problems.append("record_seq points at a line that does not start a record")
         if ev["event_seq"].n_unique() != ev.height:
             problems.append("event_seq is not unique")
         if not ev["event_seq"].is_sorted():
@@ -86,5 +95,7 @@ def validate_output(out: ParseOutput) -> None:
             problems.append("duplicate (source_file, line_no) provenance keys")
     if out.stats.events_parsed != ev.height:
         problems.append(f"stats.events_parsed={out.stats.events_parsed} but {ev.height} events returned")
+    if out.stats.lines_read != ev.height:
+        problems.append(f"stats.lines_read={out.stats.lines_read} but {ev.height} rows (one row per line)")
     if problems:
         raise ContractViolation("; ".join(problems))

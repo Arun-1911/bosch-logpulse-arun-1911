@@ -6,6 +6,10 @@ Design rules (see docs/ARCHITECTURE.md):
   (e.g. BGL has no request ids, Thunderbird has no severity).
 * Ground-truth labels are NOT part of the event table. They live in a separate ground-truth
   table that only the evaluation module reads, which prevents labels leaking into detectors.
+  Where a dataset embeds its label in the log line (BGL's first column), the parser strips it
+  from ``raw``; provenance (source_file, line_no) still points at the original line.
+* Multi-line records (e.g. Python tracebacks) keep one row per line; ``record_seq`` links every
+  line to the ``event_seq`` of the line that starts its record, so analysis can count records.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ class Level(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
-_LEVEL_MAP: dict[str, Level] = {
+LEVEL_MAP: dict[str, Level] = {
     "TRACE": Level.DEBUG,
     "DEBUG": Level.DEBUG,
     "D": Level.DEBUG,
@@ -47,16 +51,25 @@ _LEVEL_MAP: dict[str, Level] = {
 }
 
 
+class ParseStatus(StrEnum):
+    OK = "ok"  # header parsed
+    CONTINUATION = "continuation"  # belongs to the record started by an earlier line
+    MALFORMED = "malformed"  # header not recognised; raw kept, other fields best-effort/null
+    EMPTY = "empty"  # blank line
+
+
 def normalise_level(raw: str | None) -> Level:
     if raw is None:
         return Level.UNKNOWN
-    return _LEVEL_MAP.get(raw.strip().upper(), Level.UNKNOWN)
+    return LEVEL_MAP.get(raw.strip().upper(), Level.UNKNOWN)
 
 
 # Column order is the contract between parsers and storage.
 EVENT_SCHEMA: dict[str, pl.DataType] = {
     "dataset_id": pl.String(),
     "event_seq": pl.Int64(),  # chronological order within a dataset (assigned after sorting)
+    "record_seq": pl.Int64(),  # event_seq of the first line of this line's logical record
+    "parse_status": pl.String(),  # ParseStatus value
     "source_file": pl.String(),  # provenance: original file name inside the dataset
     "line_no": pl.Int64(),  # provenance: 1-based line number in source_file
     "ts": pl.Datetime("us"),  # event time as written in the log (sources carry no timezone)
@@ -69,7 +82,7 @@ EVENT_SCHEMA: dict[str, pl.DataType] = {
     "session_id": pl.String(),  # dataset-specific session key (OpenStack: VM instance UUID)
     "request_id": pl.String(),  # cross-service request key when present (OpenStack: req-...)
     "message": pl.String(),  # message body without the header
-    "raw": pl.String(),  # the untouched original line
+    "raw": pl.String(),  # the original line (minus any embedded label column, see module docstring)
 }
 
 GROUND_TRUTH_SCHEMA: dict[str, pl.DataType] = {

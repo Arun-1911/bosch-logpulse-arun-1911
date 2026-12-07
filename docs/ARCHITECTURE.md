@@ -26,7 +26,7 @@ flowchart LR
   end
   subgraph Backend["backend/logpulse (Python)"]
     DS[datasets<br/>registry + verified fetch ✅]
-    IN[ingest<br/>parser contract ✅<br/>OpenStack/BGL parsers ⏳]
+    IN[ingest<br/>parser contract ✅<br/>OpenStack/BGL parsers ✅]
     TM[templates<br/>online Drain ⏳]
     AN[analytics<br/>exploratory stats ⏳]
     DET[detection<br/>timing · sequence · volume · rules ⏳]
@@ -55,13 +55,13 @@ flowchart LR
 | `config` | Settings from environment / `.env` | – | ✅ |
 | `domain` | Normalised event schema and validated result models (`Anomaly`, `Incident`, `RiskAssessment`, `Recommendation`, `EvidenceRef`) | – | ✅ |
 | `datasets` | Official dataset catalogue (URL, MD5, size); resumable, verified download; safe extraction; provenance manifest | config | ✅ |
-| `ingest` | `DatasetParser` protocol, parser registry, `validate_output` contract checks | domain | ✅ contract / ⏳ parsers |
+| `ingest` | `DatasetParser` protocol, parser registry, `validate_output` contract checks | domain | ✅ |
 | `storage` | DuckDB schema (versioned), atomic per-dataset replace, status queries | domain | ✅ |
 | `templates`, `analytics`, `detection`, `correlation`, `prediction`, `rca`, `recommend` | Analysis pipeline stages | domain, storage | ⏳ |
 | `evaluation` | Metrics against ground truth; the **only** reader of the `ground_truth` table | all | ⏳ |
 | `advisor` | Typed read-only tools over stored results; LLM mode and offline mode | storage, domain | ⏳ |
-| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets) |
-| `cli` | `fetch`, `init-db`, `serve`, `datasets` (later: `ingest`, `analyse`, `evaluate`) | everything | ✅ |
+| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion) |
+| `cli` | `fetch`, `init-db`, `ingest`, `serve`, `datasets` (later: `analyse`, `evaluate`) | everything | ✅ |
 
 **Dependencies point one way.** The domain layer imports nothing from LogPulse. Analysis modules never import the API or the frontend.
 
@@ -80,6 +80,8 @@ erDiagram
   events {
     varchar dataset_id
     bigint event_seq "chronological order"
+    bigint record_seq "first line of the multi-line record"
+    varchar parse_status "ok, continuation, malformed, empty"
     varchar source_file "provenance"
     bigint line_no "provenance"
     timestamp ts
@@ -107,17 +109,18 @@ erDiagram
 **Invariants**, enforced by `ingest.validate_output` and by tests:
 - One row per original line.
 - `(source_file, line_no)` is unique and never null.
-- `event_seq` is unique and in chronological order.
+- `event_seq` is unique and in chronological order. Lines without a timestamp sort with the nearest timestamped line before them in the same file.
+- `record_seq` is at most `event_seq` and points at a record head, so a traceback stays attached to its ERROR line.
 - Fields a dataset doesn't provide stay null. They are never invented.
 - Severity is normalised to `DEBUG/INFO/WARNING/ERROR/CRITICAL/UNKNOWN`, while `raw_level` keeps the original spelling.
 
 **Labels live in their own table.** Detectors never read `ground_truth`. This is the main structural control against label leakage.
 
-Analysis-result tables (anomalies, incidents, evidence edges, predictions, recommendations, evaluation runs) will be added as schema versions 2 and later, as each phase lands.
+Analysis-result tables (anomalies, incidents, evidence edges, predictions, recommendations, evaluation runs) will be added as schema versions 3 and later, as each phase lands. Version 2 added `record_seq` and `parse_status`; opening a v1 database migrates it (stored data is cleared and must be re-ingested).
 
 ## 4. Data flow and evaluation protocol
 1. **Fetch:** `logpulse fetch` downloads the archive (resuming with HTTP Range), verifies size and the official MD5, extracts only the expected files, and writes `PROVENANCE.json` with SHA-256 for each file.
-2. **Ingest** (Phase 3): a dataset parser turns raw files into the event table and ground truth, then `validate_output` checks it. `storage.replace_dataset` swaps the dataset's rows atomically, in one transaction.
+2. **Ingest** (`logpulse ingest`): a dataset parser turns raw files into the event table and ground truth, then `validate_output` checks it. `storage.replace_dataset` swaps the dataset's rows atomically, in one transaction.
 3. **Analyse** (Phase 3–4): stages run in **global time order**. Baselines at time *t* use only data from before *t*: expanding window, templates mined online, thresholds fixed in advance or set during warm-up. See [DATASET_COMPARISON.md §9](DATASET_COMPARISON.md).
 4. **Evaluate:** the only step that joins findings to labels. It writes metrics with confidence intervals, plus the configuration hash and cut-off times.
 5. **Serve:** FastAPI reads DuckDB in read-only mode. The SPA and the advisor use the same endpoints and tools.
@@ -129,6 +132,7 @@ Analysis-result tables (anomalies, incidents, evidence edges, predictions, recom
 | Zenodo slow or connection dropped | Resume with Range; retries (default 8); restart from scratch if the server ignores Range; reject on size or MD5 mismatch ✅ |
 | Tampered or unofficial archive | Rejected by MD5 check ✅ |
 | Path traversal in an archive | Names flattened to base names, so nothing is written outside the target folder ✅ |
+| Unrecognised file format (under 50 % of lines match the header) | Refused with `UnknownLogFormat`; nothing stored ✅ |
 | Parser output breaks the contract | `ContractViolation` listing every problem; nothing stored ✅ |
 | Error part-way through ingest | Transaction rolled back; the previous dataset version stays intact ✅ |
 | Database not created yet | `/api/health` reports `degraded/missing` with the fix; data endpoints return 503 ✅ |

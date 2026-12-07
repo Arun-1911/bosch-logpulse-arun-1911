@@ -1,4 +1,4 @@
-import type { DatasetInfo, Health } from "./types";
+import type { DatasetInfo, Health, IngestStats } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -34,4 +34,6 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const api = {
   health: (signal?: AbortSignal) => getJson<Health>("/health", signal),
   datasets: (signal?: AbortSignal) => getJson<DatasetInfo[]>("/datasets", signal),
+  ingestion: (datasetId: string, signal?: AbortSignal) =>
+    getJson<IngestStats>(`/datasets/${encodeURIComponent(datasetId)}/ingestion`, signal),
 };

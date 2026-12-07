@@ -4,16 +4,16 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: Phase 2 (foundation) complete.**
+> **Project status: Phase 3a (ingestion and parsing) complete.**
 > **Working now:**
 > - Verified dataset acquisition
-> - Normalised event contract
-> - DuckDB storage
-> - API (`/api/health`, `/api/datasets`)
-> - Dashboard shell (overview and datasets views)
+> - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
+> - Normalised event contract (schema v2) and DuckDB storage
+> - API (`/api/health`, `/api/datasets`, `/api/datasets/{id}/ingestion`)
+> - Dashboard shell (overview, and datasets with ingestion statistics)
 > - CI configuration and tests
 >
-> **Not built yet:** parsing, analysis, the advisor and the remaining dashboard views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Not built yet:** template mining, analysis, the advisor and the remaining dashboard views. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -38,7 +38,7 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 
 | Area | Approach | Status |
 |---|---|---|
-| Ingestion | Official archives, resumable download, MD5 check, provenance manifest; parser for each dataset behind one contract | 🟡 |
+| Ingestion | Official archives, resumable download, MD5 check, provenance manifest; parser for each dataset behind one contract | ✅ |
 | Anomaly detection | Lifecycle-timing statistics, sequence model, template-volume detection, rules; thresholds without label tuning | ⏳ |
 | Correlation | Incidents from shared session, request, component and time; evidence graph labelled "correlation, not causation" | ⏳ |
 | Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ⏳ |
@@ -104,6 +104,7 @@ npm --prefix frontend run dev
 | `logpulse datasets` | Show raw-data status |
 | `logpulse fetch [id\|all]` | Download and verify the datasets |
 | `logpulse init-db` | Create the schema |
+| `logpulse ingest [id\|all]` | Parse raw files into DuckDB and print data-quality statistics |
 | `logpulse serve` | Run the API |
 
 ## Testing
@@ -115,13 +116,13 @@ This runs ruff, pytest with coverage, the TypeScript typecheck, Vitest and a pro
 ## Demonstration
 The demo script will be written in Phase 6 ([docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md)). What can be shown today:
 - the overview health card
-- dataset availability
+- dataset availability and ingestion statistics
 - `/docs` for the API
 
 ## Repository layout
 ```
-backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parser contract), storage (DuckDB), api, cli
-backend/tests/      unit/ and integration/
+backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parser contract, OpenStack and BGL parsers), storage (DuckDB), api, cli
+backend/tests/      unit/, integration/ and dataset/ (real data; skipped when absent)
 frontend/src/       api client, pages, components, tests
 scripts/            setup / dev / test (PowerShell and bash)
 docs/               architecture, stack, datasets, API, testing, plan, limitations, evaluation

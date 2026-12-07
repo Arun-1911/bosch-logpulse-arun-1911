@@ -1,4 +1,4 @@
-# One-time setup on Windows PowerShell: backend venv, frontend packages, datasets, database schema.
+# One-time setup on Windows PowerShell: backend venv, frontend packages, datasets, database schema, ingestion.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-SkipData]
 param([switch]$SkipData)
 $ErrorActionPreference = "Stop"
@@ -25,4 +25,9 @@ if (-not $SkipData) {
 }
 
 & "$root\backend\.venv\Scripts\logpulse.exe" init-db
+if (-not $SkipData) {
+    Write-Host "== Ingest (parse raw logs into DuckDB) =="
+    & "$root\backend\.venv\Scripts\logpulse.exe" ingest all
+    if ($LASTEXITCODE -ne 0) { throw "ingest failed" }
+}
 Write-Host "Setup complete. Start the app with: scripts\dev.ps1"

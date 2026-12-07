@@ -16,22 +16,22 @@ const nav = [{ path: "/", title: "Overview" }, { path: "/datasets", title: "Data
 
 export function App() {
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      <aside className="w-60 shrink-0 border-r border-slate-200 bg-white">
-        <div className="px-5 py-5">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800 md:flex-row">
+      <aside className="shrink-0 border-b border-slate-200 bg-white md:w-60 md:border-r md:border-b-0">
+        <div className="px-4 pt-4 pb-2 md:px-5 md:py-5">
           <p className="text-lg font-bold text-slate-900">
             Log<span className="text-sky-600">Pulse</span>
           </p>
           <p className="text-xs text-slate-500">Predictive incident intelligence</p>
         </div>
-        <nav aria-label="Main" className="space-y-0.5 px-3">
+        <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-3 pb-2 md:block md:space-y-0.5 md:pb-0">
           {nav.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               end={item.path === "/"}
               className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm ${isActive ? "bg-sky-50 font-medium text-sky-700" : "text-slate-600 hover:bg-slate-100"}`
+                `block whitespace-nowrap rounded-md px-3 py-2 text-sm ${isActive ? "bg-sky-50 font-medium text-sky-700" : "text-slate-600 hover:bg-slate-100"}`
               }
             >
               {item.title}
@@ -39,7 +39,7 @@ export function App() {
           ))}
         </nav>
       </aside>
-      <main className="flex-1 p-8">
+      <main className="min-w-0 flex-1 p-4 md:p-8">
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/datasets" element={<DatasetsPage />} />

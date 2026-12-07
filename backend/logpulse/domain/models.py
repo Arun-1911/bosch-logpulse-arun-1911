@@ -53,6 +53,9 @@ class IngestStats(_Model):
         default=0, description="multi-line records folded into the previous event"
     )
     missing_timestamp: int = 0
+    empty_lines: int = 0
+    encoding_errors: int = Field(default=0, description="lines containing undecodable bytes (replaced)")
+    unknown_level: int = Field(default=0, description="parsed lines whose level is not a known severity")
     duplicates: int = Field(default=0, description="exact duplicate raw lines (kept, flagged)")
     out_of_order: int = Field(
         default=0, description="timestamp earlier than its predecessor in the same file"
