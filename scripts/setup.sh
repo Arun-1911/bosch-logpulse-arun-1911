@@ -36,5 +36,8 @@ if [ "${1:-}" != "--skip-data" ]; then
   echo "== Prediction =="
   "$bin/logpulse" predict all
   "$bin/logpulse" evaluate-prediction all
+  echo "== Root cause =="
+  "$bin/logpulse" rca all
+  "$bin/logpulse" evaluate-rca all
 fi
 echo "Setup complete. Start the app with: scripts/dev.sh"

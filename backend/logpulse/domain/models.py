@@ -134,6 +134,11 @@ class Recommendation(_Model):
     triggered_by: list[EvidenceRef] = Field(
         min_length=1, description="every recommendation must cite evidence"
     )
+    incident_id: str | None = None
+    hypothesis_id: str | None = Field(default=None, description="the root-cause hypothesis it acts on")
+    playbook_id: str | None = Field(default=None, description="playbook rule that produced the wording")
+    priority: Literal["high", "medium", "low"] = "medium"
+    matched_on: str = Field(default="", description="what in the hypothesis matched the playbook rule")
 
 
 # --- Phase 3b: templates and exploratory analytics -------------------------------------------
@@ -576,4 +581,113 @@ class PredictionEvaluation(_Model):
     generated_at: datetime
     prediction_config_hash: str
     scores: list[LeadTimeScore]
+    notes: list[str]
+
+
+# --- Phase 4a: root cause and recommendations -------------------------------------------------
+
+HypothesisKind = Literal[
+    "collection_gap", "phase_delay", "unusual_template", "new_template", "contention", "sequence_deviation"
+]
+Support = Literal["strong", "moderate", "weak", "not_supported"]
+
+
+class Hypothesis(_Model):
+    """One candidate explanation for an incident, tested against data from before the incident."""
+
+    hypothesis_id: str
+    rank: int | None = Field(description="1 = first place to look; None when not supported")
+    kind: HypothesisKind
+    statement: str
+    subject: str = Field(description="phase name, template id, instance or gap")
+    detail: str = Field(default="", description="template text or phase span")
+    component: str | None = None
+    location: str | None = Field(default=None, description="BGL rack-midplane (or node) holding its lines")
+    support: Support
+    p_value: float | None = Field(
+        description="approximate tail probability under the causal baseline, adjusted for the number "
+        "of templates tested; None for data-quality checks"
+    )
+    score: float | None = Field(description="-log10(p_value), used for ranking only")
+    weight: float | None = Field(
+        default=None, description="share of the score among supported hypotheses; NOT a probability"
+    )
+    first_seen: datetime | None = None
+    earliest: bool = Field(default=False, description="earliest unusual signal among the hypotheses")
+    metrics: dict[str, float] = Field(default_factory=dict)
+    evidence: list[EvidenceRef] = Field(min_length=1)
+    caveat: str = ""
+
+
+class RootCauseAnalysis(_Model):
+    incident_id: str
+    dataset_id: str
+    start_ts: datetime
+    end_ts: datetime
+    severity: Severity
+    title: str
+    summary: str
+    explained: bool = Field(description="at least one hypothesis with strong or moderate support")
+    hypotheses: list[Hypothesis] = Field(description="supported hypotheses, ranked")
+    considered: list[Hypothesis] = Field(description="checked and not supported, with the evidence")
+    templates_tested: int
+    baseline_bins: int = Field(description="analysis bins before the incident used as the baseline")
+    caveats: list[str]
+
+
+class RootCausePage(_Model):
+    total: int
+    items: list[RootCauseAnalysis]
+
+
+class RootCauseDetail(_Model):
+    analysis: RootCauseAnalysis
+    recommendations: list[Recommendation]
+
+
+class RecommendationSummary(_Model):
+    """One playbook rule aggregated over the incidents that triggered it."""
+
+    playbook_id: str
+    kind: Literal["preventive", "corrective", "investigation"]
+    title: str
+    rationale: str
+    priority: Literal["high", "medium", "low"] = Field(description="highest priority among its incidents")
+    incidents: int
+    incident_ids: list[str] = Field(description="up to 20, most severe first")
+    example: Recommendation = Field(description="the highest-priority instance, with its evidence")
+
+
+class RcaRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    playbook_hash: str
+    correlation_config_hash: str
+    method: str
+    incidents: int
+    explained: int
+    top_kinds: dict[str, int] = Field(description="kind of the first-ranked hypothesis, per incident")
+    recommendations: int
+    playbook_hits: dict[str, int]
+    notes: list[str]
+    duration_s: float
+
+
+class RcaScore(_Model):
+    method: str
+    top_k: int
+    incidents: int = Field(description="incidents whose window holds labelled lines (scorable)")
+    hits: Rate = Field(description="incidents where a top-k pick points at the dominant labelled category")
+
+
+class RcaEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    rca_config_hash: str
+    scores: list[RcaScore]
+    checks: dict[str, str] = Field(
+        default_factory=dict, description="per labelled unit: what the analysis says (unverifiable)"
+    )
     notes: list[str]

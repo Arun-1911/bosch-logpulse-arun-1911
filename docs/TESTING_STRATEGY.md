@@ -65,6 +65,16 @@
 | Evaluation refuses forecasts from another config; re-detection clears OpenStack forecasts | `test_stale_config_and_redetect_are_refused` | ✅ |
 | Prediction code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `prediction`) | ✅ |
 | Prediction API, 404 / 422; page states, drivers, baseline marking | `test_api_serves_forecasts_risk_and_evaluation`, `PredictionPage.test.tsx` | ✅ |
+| Root-cause tests use only earlier data; a planted burst and new template are found, steady templates are not | `test_template_tests_need_history_and_ignore_the_future`, `test_planted_burst_and_new_template_are_found_and_steady_ones_are_not`, `test_phase_tests_localise_the_slow_phase_with_earlier_builds_only`, `test_contention_compares_with_earlier_builds` | ✅ |
+| Support grading, ranking (gaps first, ties by time), rejected alternatives kept apart | `test_support_grading`, `test_rank_puts_gaps_first_breaks_ties_by_time_and_separates_rejected` | ✅ Caught p underflowing to 0 (now floored at 1e-300) and tied saturated scores |
+| Slow builds localised to the boot phase; other phases checked and rejected | `test_slow_builds_are_localised_to_the_boot_phase` | ✅ |
+| A collection gap is named first and its build's timing is not claimed | `test_a_gap_in_collection_is_named_before_the_slow_phase` | ✅ Caught boot recommendations for a build whose slow boot was a gap |
+| Every recommendation cites its incident and a supported hypothesis; no unfilled fields | `test_every_recommendation_cites_a_supported_hypothesis`, `test_recommendations_cite_evidence_and_fill_in_facts` | ✅ |
+| Playbook matches one rule family per hypothesis | `test_playbook_picks_one_family` (parametrised) | ✅ Caught "data storage interrupt" matching the I/O rule and "program interrupt" the application rule (wording fix recorded in `REVISIONS`) |
+| RCA evaluation is reproducible (deterministic tie-breaks) | `test_evaluation_tie_breaks_are_deterministic_and_conservative` | ✅ Caught the ERROR-template baseline varying between 48 and 50 of 96 across reruns (ties broken by SQL row order) |
+| Re-correlation clears analyses; evaluation refuses another config | `test_recorrelating_clears_analyses_and_stale_config_is_refused` | ✅ |
+| RCA code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `rca`, `recommend`) | ✅ |
+| Root-cause API, 404 / 422; page states, ruled-out list, baseline marking | `test_api_serves_analyses_and_recommendations`, `RootCausePage.test.tsx` | ✅ |
 | Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
@@ -142,6 +152,27 @@ Prediction config `5c2b338c755d`. Every threshold (80, 90, 95) was fixed before 
 
 **The BGL forecaster has no skill against the labels.** Its intervals overlap chance and the persistence baseline. It does predict its own label-free target about 1.6–1.8× better than chance, so hourly template counts carry some signal about severe-activity onsets, but that does not carry over to the alert labels. We report this rather than tune on the labels. The retrospective precursor screen finds 13 templates (q ≤ 0.05), led by `PrepareForService` service-action messages (T349: 5/7 quiet hours followed by an onset, relative risk 5.4).
 
+## Root cause (Phase 4a, measured 2026-12-07)
+RCA config `15568c9e189c`, playbook `28dce080cbe3`. Support thresholds were fixed before the first run; nothing was tuned on the labels. 95 % Clopper–Pearson intervals.
+
+| Dataset | Incidents | Explained (strong or moderate) | First-ranked kinds | Recommendations |
+|---|---|---|---|---|
+| OpenStack | 9 | 4 | phase delay 3, unseen path 2, collection gap 1 | 10 from 4 rules |
+| BGL | 152 | 112 | unusual template 65, new template 53 | 190 from 7 rules |
+
+**OpenStack:** all 4 labelled builds get a strongly supported boot-phase delay (19.8–44.5 s against a typical 13.1 s); claim, prepare and spawn were tested and are normal, and contention is ruled out (no two of the 2,064 builds overlap). The injected fault is not documented, so this cannot be scored. 0f079bdd (INC-0008) is explained by an 8.8 h collection gap, not a slow boot.
+
+**BGL:** does the template a method picks carry the dominant labelled alert category of the incident window? (96 of 152 incidents have labelled lines.)
+
+| Method | Hits |
+|---|---|
+| RCA, first-ranked hypothesis | 22/96 = 0.23 [0.15–0.33] |
+| RCA, any of the top 3 | 34/96 = 0.35 [0.26–0.46] |
+| Baseline: most frequent template in the window | 28/96 = 0.29 [0.20–0.39] |
+| Baseline: most frequent ERROR/CRITICAL template | 50/96 = 0.52 [0.42–0.62] |
+
+**The ranking is below both baselines on BGL.** It ranks by how surprising a template's count is, which favours rare templates; the labels follow severity. We report this rather than re-rank on the labels.
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -166,3 +197,4 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 3d) | Run 47814579954 on `develop` (and 47814567789 on `feature/correlation`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-07 (Phase 3e, local) | 145 passed, 0 failed, incl. 4 real-data tests; ruff clean | 94 % of `logpulse` | 33 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3e) | Run 47883907061 on `develop` (and 47883906727 on `feature/prediction`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
+| 2026-12-07 (Phase 4a, local) | 170 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 40 passed; typecheck clean | Vite production build OK |

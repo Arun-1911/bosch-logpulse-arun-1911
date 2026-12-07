@@ -173,6 +173,7 @@ def detect_dataset(dataset_id: str, settings: Settings, cfg: DetectionConfig = D
         db.replace_rows(con, "anomalies", dataset_id, rows)
         # incidents are built from these anomalies: drop them so nothing stale is served
         con.execute("DELETE FROM incidents WHERE dataset_id = ?", [dataset_id])
+        db.clear_rca(con, dataset_id)
         con.execute(
             "DELETE FROM artifacts WHERE dataset_id = ? "
             "AND kind IN ('correlation_run', 'correlation_evaluation')",

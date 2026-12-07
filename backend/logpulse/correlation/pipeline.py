@@ -162,6 +162,7 @@ def correlate_dataset(
             },
         )
         db.replace_rows(con, "incidents", dataset_id, frame)
+        db.clear_rca(con, dataset_id)  # analyses refer to the previous incidents
         basis_counts = Counter(b for _, links in groups for lk in links for b in lk.basis)
         run = CorrelationRun(
             dataset_id=dataset_id,

@@ -518,3 +518,127 @@ export interface PredictionEvaluation {
   scores: LeadTimeScore[];
   notes: string[];
 }
+
+export type HypothesisKind =
+  | "collection_gap"
+  | "phase_delay"
+  | "unusual_template"
+  | "new_template"
+  | "contention"
+  | "sequence_deviation";
+export type Support = "strong" | "moderate" | "weak" | "not_supported";
+export type Priority = "high" | "medium" | "low";
+
+export interface Hypothesis {
+  hypothesis_id: string;
+  rank: number | null;
+  kind: HypothesisKind;
+  statement: string;
+  subject: string;
+  detail: string;
+  component: string | null;
+  location: string | null;
+  support: Support;
+  /** Approximate tail probability under the causal baseline (adjusted); not calibrated. */
+  p_value: number | null;
+  score: number | null;
+  /** Share of the score among supported hypotheses; not a probability. */
+  weight: number | null;
+  first_seen: string | null;
+  earliest: boolean;
+  metrics: Record<string, number>;
+  evidence: EvidenceRef[];
+  caveat: string;
+}
+
+export interface RootCauseAnalysis {
+  incident_id: string;
+  dataset_id: string;
+  start_ts: string;
+  end_ts: string;
+  severity: Severity;
+  title: string;
+  summary: string;
+  explained: boolean;
+  hypotheses: Hypothesis[];
+  considered: Hypothesis[];
+  templates_tested: number;
+  baseline_bins: number;
+  caveats: string[];
+}
+
+export interface RootCausePage {
+  total: number;
+  items: RootCauseAnalysis[];
+}
+
+export interface Recommendation {
+  recommendation_id: string;
+  dataset_id: string;
+  kind: "preventive" | "corrective" | "investigation";
+  title: string;
+  rationale: string;
+  actions: string[];
+  triggered_by: EvidenceRef[];
+  incident_id: string | null;
+  hypothesis_id: string | null;
+  playbook_id: string | null;
+  priority: Priority;
+  matched_on: string;
+}
+
+export interface RootCauseDetail {
+  analysis: RootCauseAnalysis;
+  recommendations: Recommendation[];
+}
+
+export interface RecommendationSummary {
+  playbook_id: string;
+  kind: Recommendation["kind"];
+  title: string;
+  rationale: string;
+  priority: Priority;
+  incidents: number;
+  incident_ids: string[];
+  example: Recommendation;
+}
+
+export interface RcaRun {
+  dataset_id: string;
+  generated_at: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  playbook_hash: string;
+  correlation_config_hash: string;
+  method: string;
+  incidents: number;
+  explained: number;
+  top_kinds: Record<string, number>;
+  recommendations: number;
+  playbook_hits: Record<string, number>;
+  notes: string[];
+  duration_s: number;
+}
+
+export interface RcaScore {
+  method: string;
+  top_k: number;
+  incidents: number;
+  hits: Rate;
+}
+
+export interface RcaEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  rca_config_hash: string;
+  scores: RcaScore[];
+  checks: Record<string, string>;
+  notes: string[];
+}
+
+export interface RootCauseQuery {
+  explained?: boolean;
+  kind?: HypothesisKind;
+  limit?: number;
+  offset?: number;
+}
