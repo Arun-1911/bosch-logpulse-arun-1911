@@ -1,4 +1,15 @@
-import type { DatasetInfo, Health, IngestStats } from "./types";
+import type {
+  DatasetInfo,
+  DatasetOverview,
+  Health,
+  IngestStats,
+  TemplateDetail,
+  TemplateEvaluation,
+  TemplateMiningRun,
+  TemplatePage,
+  TemplateSort,
+  VolumeSeries,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -35,5 +46,29 @@ export const api = {
   health: (signal?: AbortSignal) => getJson<Health>("/health", signal),
   datasets: (signal?: AbortSignal) => getJson<DatasetInfo[]>("/datasets", signal),
   ingestion: (datasetId: string, signal?: AbortSignal) =>
-    getJson<IngestStats>(`/datasets/${encodeURIComponent(datasetId)}/ingestion`, signal),
+    getJson<IngestStats>(`${ds(datasetId)}/ingestion`, signal),
+  overview: (datasetId: string, signal?: AbortSignal) => getJson<DatasetOverview>(`${ds(datasetId)}/overview`, signal),
+  volume: (datasetId: string, signal?: AbortSignal) => getJson<VolumeSeries>(`${ds(datasetId)}/volume`, signal),
+  templateRun: (datasetId: string, signal?: AbortSignal) =>
+    getJson<TemplateMiningRun>(`${ds(datasetId)}/template-run`, signal),
+  templates: (
+    datasetId: string,
+    params: { q?: string; sort?: TemplateSort; limit?: number; offset?: number },
+    signal?: AbortSignal,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set("q", params.q);
+    if (params.sort) qs.set("sort", params.sort);
+    if (params.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params.offset !== undefined) qs.set("offset", String(params.offset));
+    return getJson<TemplatePage>(`${ds(datasetId)}/templates?${qs}`, signal);
+  },
+  template: (datasetId: string, templateId: string, signal?: AbortSignal) =>
+    getJson<TemplateDetail>(`${ds(datasetId)}/templates/${encodeURIComponent(templateId)}`, signal),
+  templateEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<TemplateEvaluation>(`${ds(datasetId)}/evaluation/templates`, signal),
 };
+
+function ds(datasetId: string): string {
+  return `/datasets/${encodeURIComponent(datasetId)}`;
+}

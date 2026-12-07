@@ -50,3 +50,23 @@ def test_bgl_full():
     assert (s.out_of_order, s.missing_timestamp, s.empty_lines) == (0, 0, 0)
     assert s.malformed == 10
     assert out.events.filter(pl.col("raw").str.contains(r"^(-|[A-Z_]+) \d{10} ")).height == 0
+
+
+@pytest.mark.parametrize(
+    ("dataset_id", "min_ga", "min_fga"), [("openstack", 0.97, 0.95), ("bgl", 0.96, 0.83)]
+)
+def test_template_accuracy_on_2k_annotations(dataset_id, min_ga, min_fga):
+    """Regression guard for the recorded 2k scores (docs/TESTING_STRATEGY.md)."""
+    from logpulse.datasets.annotations import annotation_files, annotation_path
+    from logpulse.evaluation.grouping import grouping_scores
+    from logpulse.evaluation.templates import load_annotations
+    from logpulse.templates.miner import config_for, mine
+
+    files = annotation_files(dataset_id)
+    if not all(annotation_path(a, SETTINGS).is_file() for a in files):
+        pytest.skip("annotations not fetched")
+    for a in files:
+        ann = load_annotations(dataset_id, annotation_path(a, SETTINGS))
+        ids, _ = mine(ann["content"].to_list(), config_for(dataset_id))
+        s = grouping_scores(ann["ref_id"].to_list(), ids)
+        assert s.ga >= min_ga and s.fga >= min_fga, (a.variant, s.ga, s.fga)

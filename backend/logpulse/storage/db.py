@@ -13,10 +13,14 @@ from pathlib import Path
 
 import duckdb
 import polars as pl
+from pydantic import BaseModel
 
 from logpulse.domain.models import IngestStats
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+
+# Tables derived from events by analysis stages; cleared whenever a dataset is re-ingested.
+DERIVED_TABLES = ("event_templates", "templates", "volume", "artifacts")
 
 _DDL = [
     "CREATE TABLE IF NOT EXISTS schema_meta (key VARCHAR PRIMARY KEY, value VARCHAR)",
@@ -53,7 +57,43 @@ _DDL = [
         category VARCHAR,
         provenance VARCHAR
     )""",
+    # v3: template mining and exploratory analytics
+    """CREATE TABLE IF NOT EXISTS event_templates (
+        dataset_id VARCHAR NOT NULL,
+        event_seq BIGINT NOT NULL,
+        template_id VARCHAR NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS templates (
+        dataset_id VARCHAR NOT NULL,
+        template_id VARCHAR NOT NULL,
+        template VARCHAR NOT NULL,
+        event_count BIGINT NOT NULL,
+        first_seen_seq BIGINT NOT NULL,
+        first_ts TIMESTAMP,
+        last_ts TIMESTAMP,
+        levels_json VARCHAR NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS volume (
+        dataset_id VARCHAR NOT NULL,
+        bin_start TIMESTAMP NOT NULL,
+        bin_seconds INTEGER NOT NULL,
+        level VARCHAR NOT NULL,
+        count BIGINT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS artifacts (
+        dataset_id VARCHAR NOT NULL,
+        kind VARCHAR NOT NULL,
+        created_at TIMESTAMP NOT NULL,
+        payload_json VARCHAR NOT NULL,
+        PRIMARY KEY (dataset_id, kind)
+    )""",
 ]
+
+
+def first(cursor: duckdb.DuckDBPyConnection) -> tuple | None:
+    """First row of the last result, consuming it fully (DuckDB 2 keeps partial results open)."""
+    rows = cursor.fetchall()
+    return rows[0] if rows else None
 
 
 def connect(db_path: Path, *, read_only: bool = False) -> duckdb.DuckDBPyConnection:
@@ -81,6 +121,7 @@ _MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS record_seq BIGINT",
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS parse_status VARCHAR",
     ],
+    3: [],  # new tables only; created by the DDL above
 }
 
 
@@ -97,7 +138,7 @@ def init_schema(con: duckdb.DuckDBPyConnection) -> None:
 
 def schema_version(con: duckdb.DuckDBPyConnection) -> int | None:
     try:
-        row = con.execute("SELECT value FROM schema_meta WHERE key = 'schema_version'").fetchone()
+        row = first(con.execute("SELECT value FROM schema_meta WHERE key = 'schema_version'"))
     except duckdb.CatalogException:
         return None
     return int(row[0]) if row else None
@@ -113,7 +154,7 @@ def replace_dataset(
     ds = stats.dataset_id
     con.execute("BEGIN TRANSACTION")
     try:
-        for table in ("events", "ground_truth", "datasets"):
+        for table in ("events", "ground_truth", "datasets", *DERIVED_TABLES):
             con.execute(f"DELETE FROM {table} WHERE dataset_id = ?", [ds])
         con.register("_ev", events.to_arrow())
         con.execute("INSERT INTO events BY NAME SELECT * FROM _ev")
@@ -137,3 +178,46 @@ def dataset_status(con: duckdb.DuckDBPyConnection) -> dict[str, dict]:
         r[0]: {"ingested_at": r[1], "event_count": r[2], "stats": json.loads(r[3]) if r[3] else None}
         for r in rows
     }
+
+
+def frame(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> pl.DataFrame:
+    """Run a query and return the full result as a Polars frame."""
+    return con.sql(sql, params=params).pl()
+
+
+def replace_rows(con: duckdb.DuckDBPyConnection, table: str, dataset_id: str, rows: pl.DataFrame) -> None:
+    """Atomically replace one dataset's rows in a derived table."""
+    if table not in DERIVED_TABLES:
+        raise ValueError(f"not a derived table: {table}")
+    con.execute("BEGIN TRANSACTION")
+    try:
+        con.execute(f"DELETE FROM {table} WHERE dataset_id = ?", [dataset_id])
+        if rows.height:
+            con.register("_rows", rows.to_arrow())
+            con.execute(f"INSERT INTO {table} BY NAME SELECT * FROM _rows")
+            con.unregister("_rows")
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
+def put_artifact(con: duckdb.DuckDBPyConnection, dataset_id: str, kind: str, model: BaseModel) -> None:
+    con.execute(
+        "INSERT OR REPLACE INTO artifacts VALUES (?, ?, now(), ?)",
+        [dataset_id, kind, model.model_dump_json()],
+    )
+
+
+def get_artifact[M: BaseModel](
+    con: duckdb.DuckDBPyConnection, dataset_id: str, kind: str, model: type[M]
+) -> M | None:
+    try:
+        row = first(
+            con.execute(
+                "SELECT payload_json FROM artifacts WHERE dataset_id = ? AND kind = ?", [dataset_id, kind]
+            )
+        )
+    except duckdb.CatalogException:
+        return None
+    return model.model_validate_json(row[0]) if row else None

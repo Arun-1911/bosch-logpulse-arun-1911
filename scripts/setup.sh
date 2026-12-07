@@ -23,5 +23,9 @@ fi
 if [ "${1:-}" != "--skip-data" ]; then
   echo "== Ingest (parse raw logs into DuckDB) =="
   "$bin/logpulse" ingest all
+  echo "== Templates and analytics =="
+  "$bin/logpulse" analyse all
+  if "$bin/logpulse" fetch-annotations all; then "$bin/logpulse" evaluate-templates all;
+  else echo "Template annotations not downloaded; accuracy check skipped."; fi
 fi
 echo "Setup complete. Start the app with: scripts/dev.sh"
