@@ -75,3 +75,4 @@ Or run each part on its own:
 | 2026-12-07 (Phase 3a, local) | 78 passed, 0 failed, incl. 2 real-data tests (OpenStack 1.4 s, BGL 31 s); ruff clean | 94 % of `logpulse` | 7 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3a) | Run 47801487636 on `develop` (and 47801487212 on `feature/ingestion`): backend and frontend jobs green. CI has no raw data, so the 2 real-data tests are skipped there. | – | – | – |
 | 2026-12-07 (Phase 3b, local) | 101 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 14 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (GitHub CI, Phase 3b) | Run 47807071579 on `develop` (and 47807071552 on `feature/analytics`): backend and frontend jobs green. Real-data tests skip in CI (no raw data or annotations). | – | – | – |
