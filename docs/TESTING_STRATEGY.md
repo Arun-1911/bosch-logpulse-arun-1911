@@ -165,3 +165,4 @@ Or run each part on its own:
 | 2026-12-07 (Phase 3d, local) | 130 passed, 0 failed, incl. 4 real-data tests; ruff clean | 93 % of `logpulse` | 26 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 3d) | Run 47814579954 on `develop` (and 47814567789 on `feature/correlation`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-07 (Phase 3e, local) | 145 passed, 0 failed, incl. 4 real-data tests; ruff clean | 94 % of `logpulse` | 33 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (GitHub CI, Phase 3e) | Run 47883907061 on `develop` (and 47883906727 on `feature/prediction`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
