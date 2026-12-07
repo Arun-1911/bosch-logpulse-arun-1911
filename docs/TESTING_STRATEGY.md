@@ -58,3 +58,4 @@ Or run each part on its own:
 | 2026-12-07 (Phase 2) | 48 passed, 0 failed (ruff clean) | 85 % of `logpulse` (CLI not yet covered) | 6 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 2) | Run 47798325432 on `develop`: backend job and frontend job both green (Ubuntu, Python 3.13, Node 24). The first run failed on a Linux-only packaging error, fixed in 03b097b. | – | – | – |
 | 2026-12-07 (Phase 3a, local) | 78 passed, 0 failed, incl. 2 real-data tests (OpenStack 1.4 s, BGL 31 s); ruff clean | 94 % of `logpulse` | 7 passed; typecheck clean | Vite production build OK |
+| 2026-12-07 (GitHub CI, Phase 3a) | Run 47801487636 on `develop` (and 47801487212 on `feature/ingestion`): backend and frontend jobs green. CI has no raw data, so the 2 real-data tests are skipped there. | – | – | – |
