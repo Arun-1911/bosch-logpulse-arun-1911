@@ -20,7 +20,7 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 | Expected time to clear | Too few incidents for an estimate (4 of 9) | How long earlier incidents of the same kind lasted: shown per incident, but **no better than ignoring the kind** (mean error 16.3 vs 16.1 min), reported |
 | AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 52/52 on a fixed question set (offline mode) |
 
-**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 256 backend, 47 frontend and 39 browser tests, run by CI on every push.
+**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 269 backend, 50 frontend and 41 browser tests, run by CI on every push.
 
 ## What it does
 - **Data:** verified download of the official LogHub archives (MD5), parsers for OpenStack and BGL that keep every line (207,820 and 4,747,963) and count malformed ones, multi-line tracebacks folded.
@@ -30,9 +30,10 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 - **BGL per-rack agents** (ported from Meghna Mandawra's BGL agents 2-5): a per-rack suspicious-error detector with a label-free routine-template list, incidents chained by time across racks, Low/Med/High risk tiers with their reasons, and a first-failure family from a declared table of BGL message meanings, each with its own playbook actions.
 - **Prediction:** in-build early warning (OpenStack); rolling-origin hourly forecast and precursor screen (BGL); a risk index that is a percentile, not a probability.
 - **Root cause and recommendations:** hypotheses tested against earlier data, ranked with graded support, ruled-out alternatives shown; a declared 15-rule playbook whose every recommendation cites its evidence.
-- **AI advisor:** eight read-only tools over the stored results; Claude tool loop (`claude-opus-5-5`) when credentials exist, a deterministic offline mode otherwise; every answer checked (citations must come from a tool, numbers from a tool result). Claude mode is tested against a mocked API only.
+- **Agents (LangGraph):** `logpulse agents run <dataset> --evaluate` runs the pipeline as a LangGraph graph. An inspector checks the dataset was ingested, then a supervisor routes it through five analysis agents (template miner, anomaly detector, correlator, forecaster, root-cause analyst) and finally to the evaluator, the only agent that reads labels. A failed agent ends the run. The agents wrap the existing stages unchanged (a test checks that a graph run stores the same incidents and root-cause results as the stage commands); no language model runs in the pipeline. The Agents page shows the graph and the last run.
+- **AI advisor:** eight read-only tools over the stored results; a Claude graph (`claude-opus-5-5`, LangGraph) when credentials exist, a deterministic offline mode otherwise. Every answer is checked (citations must come from a tool, numbers from a tool result); a Claude answer that fails the check is sent back once with the exact problems, and the answer card says when that happened. Claude mode is tested against a mocked API only.
 - **Incident timeline and replay** (after Chethan's timeline): every incident's events in order with the time each could have been known live; the dashboard replays it step by step. **Expected time to clear** comes from measured durations of earlier incidents, not hand-written runbook values.
-- **Dashboard:** Overview, Datasets, Explore, Anomalies, Incidents, Prediction & risk, Root cause, Recommendations and AI advisor, all on live API data, usable at phone width.
+- **Dashboard:** Overview, Datasets, Explore, Anomalies, Incidents, Prediction & risk, Root cause, Recommendations, AI advisor and Agents, all on live API data, usable at phone width.
 
 ## Problem statement
 Analyse historical logs to:
@@ -63,7 +64,8 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 | Correlation | Incidents from shared session, request, template, location or service plus time; evidence graph labelled "correlation, not causation" | ✅ |
 | Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ✅ |
 | Root cause and recommendations | Phase localisation and ranked hypotheses with graded support; declared playbook; every recommendation cites evidence | ✅ |
-| AI advisor | Single tool-using agent over stored results (Claude API), plus an offline deterministic mode; grounding check on every answer | ✅ |
+| Agents | LangGraph graph over the pipeline stages: inspector, supervisor, five analysis agents, evaluator last (the only label reader) | ✅ |
+| AI advisor | Claude tool-using agent as a LangGraph graph (model, tools, grounding check, one repair) over stored results, plus an offline deterministic mode; grounding check on every answer | ✅ |
 | Dashboard | React + ECharts + Cytoscape; every view backed by API data, with loading, error and empty states; checked by Playwright | ✅ |
 
 ## Tech stack
@@ -141,6 +143,7 @@ npm --prefix frontend run dev
 | `logpulse evaluate-prediction [id\|all]` | Precision, recall, lift and lead time against labels and the derived target (95 % intervals) |
 | `logpulse rca [id\|all]` | Rank root-cause hypotheses per incident and derive recommendations |
 | `logpulse evaluate-rca [id\|all]` | BGL hit rates against labelled alert categories with baselines; OpenStack labelled-instance listing |
+| `logpulse agents run <id\|all> [--evaluate] [--from <agent>]` | Run the pipeline stages as LangGraph agents (after ingest); `logpulse agents graph` prints the graph as Mermaid |
 | `logpulse ask <id> "question" [--mode auto\|claude\|offline]` | Ask the advisor; prints the answer, the tools used and the grounding check |
 | `logpulse serve` | Run the API |
 
@@ -166,7 +169,7 @@ Follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) (about 12 minutes): overview, 
 
 ## Repository layout
 ```
-backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parsers), templates (Drain3), analytics, detection, correlation, prediction, rca, recommend, advisor, evaluation, storage (DuckDB), api, cli
+backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parsers), templates (Drain3), analytics, detection, correlation, prediction, rca, recommend, recovery, risk, agents (LangGraph), advisor, evaluation, storage (DuckDB), api, cli
 backend/tests/      unit/, integration/ and dataset/ (real data; skipped when absent); e2e_data.py (synthetic data for Playwright)
 frontend/src/       api client, pages, components, tests
 frontend/e2e/       Playwright end-to-end specs

@@ -14,6 +14,8 @@ from logpulse.datasets.registry import DATASETS, get_spec
 from logpulse.storage import db
 
 app = typer.Typer(help="LogPulse - predictive incident intelligence", no_args_is_help=True)
+agents_app = typer.Typer(help="Run the pipeline as LangGraph agents", no_args_is_help=True)
+app.add_typer(agents_app, name="agents")
 
 
 @app.callback()
@@ -426,6 +428,44 @@ def ask(
     if g.unsupported_numbers:
         typer.echo(f"; numbers not in any tool result: {', '.join(g.unsupported_numbers)}", nl=False)
     typer.echo("")
+
+
+@agents_app.command("run")
+def agents_run(
+    dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all",
+    evaluate: Annotated[
+        bool, typer.Option(help="score the results against labels after the analysis")
+    ] = False,
+    start_from: Annotated[str | None, typer.Option("--from", help="first analysis agent to run")] = None,
+) -> None:
+    """Run the analysis agents in order (after ingest), then the evaluator if asked."""
+    from logpulse.agents.graph import run_agents
+
+    s = get_settings()
+    failed = False
+    for ds in list(DATASETS) if dataset == "all" else [dataset]:
+        typer.echo(f"agents on {ds} ...")
+        try:
+            get_spec(ds)
+            run = run_agents(ds, s, evaluate=evaluate, start_from=start_from)
+        except (LookupError, KeyError, ValueError) as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        for st in run.steps:
+            mark = "ok" if st.status == "ok" else "FAILED"
+            typer.echo(f"  {st.agent:19s} {mark:6s} {st.duration_s:8.1f}s  {st.summary}")
+        typer.echo(f"  path: {' -> '.join(run.path)}")
+        failed = failed or run.status == "failed"
+    if failed:
+        raise typer.Exit(1)
+
+
+@agents_app.command("graph")
+def agents_graph() -> None:
+    """Print the agent graph as Mermaid."""
+    from logpulse.agents.graph import build_graph
+
+    typer.echo(build_graph(get_settings()).get_graph().draw_mermaid())
 
 
 @app.command()

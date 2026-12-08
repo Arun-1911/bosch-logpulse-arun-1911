@@ -183,6 +183,13 @@ export function AnswerCard({ answer }: { answer: AdvisorAnswer }) {
             : "Offline advisor"}
         </span>
         <GroundingBadge answer={answer} />
+        {answer.revisions > 0 && (
+          <span data-testid="revisions">
+            rewritten{" "}
+            {answer.revisions === 1 ? "once" : `${answer.revisions} times`}{" "}
+            after failing the check
+          </span>
+        )}
         {answer.refused && (
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 ring-1 ring-slate-200">
             declined: not in the stored results

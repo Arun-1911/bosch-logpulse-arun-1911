@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from logpulse import __version__
 from logpulse.api.routes import (
     advisor,
+    agents,
     analytics,
     correlation,
     datasets,
@@ -60,4 +61,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(prediction.router, prefix="/api")
     app.include_router(rca.router, prefix="/api")
     app.include_router(advisor.router, prefix="/api")
+    app.include_router(agents.router, prefix="/api")
     return app

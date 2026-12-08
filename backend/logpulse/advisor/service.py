@@ -75,15 +75,15 @@ def ask(
     text: str | None = None
     model: str | None = None
     fallback: str | None = None
+    revisions, trace = 0, []
     if requested != "offline":
         client = client or make_client(settings)
         if client is None:
             fallback = NO_CREDENTIALS
         else:
             try:
-                text, model = agent.run(
-                    client, tb, question, settings.advisor_model, settings.advisor_max_turns
-                )
+                result = agent.run(client, tb, question, settings.advisor_model, settings.advisor_max_turns)
+                text, model, revisions, trace = result.text, result.model, result.revisions, result.trace
             except (anthropic.APIError, agent.AdvisorError) as exc:
                 reason = f"{type(exc).__name__}: {_short(exc)}"
                 fallback = f"Claude advisor unavailable ({reason}); answered offline"
@@ -104,6 +104,8 @@ def ask(
         fallback_reason=fallback,
         generated_at=datetime.now(UTC),
         duration_s=round(time.perf_counter() - started, 3),
+        revisions=revisions,
+        trace=trace,
     )
 
 

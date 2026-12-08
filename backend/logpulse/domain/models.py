@@ -930,6 +930,12 @@ class AdvisorAnswer(_Model):
     )
     generated_at: datetime
     duration_s: float
+    revisions: int = Field(
+        default=0, description="times Claude was asked to fix an answer that failed the grounding check"
+    )
+    trace: list[str] = Field(
+        default_factory=list, description="advisor graph nodes visited, in order (Claude mode only)"
+    )
 
 
 class AdvisorTool(_Model):
@@ -942,4 +948,58 @@ class AdvisorStatus(_Model):
     model: str
     default_mode: Literal["claude", "offline"]
     tools: list[AdvisorTool]
+    notes: list[str]
+
+
+# --- Agents (LangGraph orchestration of the pipeline stages) ---
+
+
+class AgentStep(_Model):
+    """One agent's turn in a pipeline run."""
+
+    agent: str
+    role: str
+    status: Literal["ok", "failed", "skipped"]
+    reads_labels: bool = Field(description="True only for the evaluator, which scores results against labels")
+    command: str = Field(description="the CLI command that does the same work")
+    started_at: datetime
+    duration_s: float
+    summary: str
+
+
+class AgentRun(_Model):
+    """The last run of the agent graph for one dataset."""
+
+    dataset_id: str
+    started_at: datetime
+    finished_at: datetime
+    status: Literal["ok", "failed"]
+    evaluate: bool = Field(description="whether the evaluator ran after the analysis agents")
+    start_from: str = Field(description="first analysis agent of the run")
+    steps: list[AgentStep]
+    path: list[str] = Field(description="graph nodes visited in order")
+    notes: list[str]
+
+
+class AgentNode(_Model):
+    id: str
+    role: str
+    reads_labels: bool
+    command: str | None
+
+
+class AgentEdge(_Model):
+    source: str
+    target: str
+    conditional: bool = Field(description="True if the supervisor chooses this edge at run time")
+
+
+class AgentGraphView(_Model):
+    """The compiled agent graph, and the last run for this dataset if there is one."""
+
+    dataset_id: str
+    nodes: list[AgentNode]
+    edges: list[AgentEdge]
+    mermaid: str
+    last_run: AgentRun | None
     notes: list[str]
