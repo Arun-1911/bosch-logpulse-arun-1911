@@ -29,11 +29,17 @@ test("an incident question is answered with checked citations that open the cite
 test("suggested questions are answered for each dataset and stay grounded", async ({ page }) => {
   for (const ds of ["openstack", "bgl"]) {
     await page.goto(`/advisor?ds=${ds}`);
-    for (const q of ["Give me a summary", "What should we do?", "What is the risk right now?", "How long do incidents take to clear?"]) {
+    const questions = [
+      "Give me a summary",
+      "What should we do?",
+      "What is the risk right now?",
+      "How long do incidents take to clear?",
+    ];
+    for (const q of questions) {
       await page.getByRole("button", { name: q }).click();
     }
     const answers = page.getByTestId("answer");
-    await expect(answers).toHaveCount(3);
+    await expect(answers).toHaveCount(questions.length);
     for (const a of await answers.all()) {
       await expect(a.getByText(/✓ (grounded|makes no claims)/)).toBeVisible();
     }
