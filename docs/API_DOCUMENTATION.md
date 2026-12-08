@@ -113,8 +113,4 @@ Answers come only from eight read-only tools over stored results, bound to the r
 | `GET /api/advisor/status` | `AdvisorStatus` | Whether Claude API credentials were found (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or an `ant auth login` profile), the model, the default mode, the tools and notes |
 | `POST /api/advisor/ask` | body `{dataset_id, question (3–1000 chars), mode?: auto\|claude\|offline}` → `AdvisorAnswer` | Answers one question. `answer` is plain text with `[kind:ref]` citation markers; `citations` lists the valid ones (id, kind, ref, label, tool); `tool_calls` lists every tool call with its input; `grounding` = `{passed, cited, invalid_citations, unsupported_numbers, uncited}`; `refused` is true when the stored results cannot answer; `mode` is what actually answered, and `fallback_reason` says why Claude was not used (no credentials, API error). Unknown dataset `404`; extra fields or a too-short question `422` |
 
-## Planned (later phases)
-
-| Endpoint | Phase | Purpose |
-|---|---|---|
-| `GET /api/datasets/{id}/evaluation` | 5 | All metrics with confidence intervals in one response |
+Each analysis area has its own evaluation endpoint (`/evaluation/templates`, `/evaluation/detection`, `/evaluation/correlation`, `/evaluation/prediction`, `/evaluation/rca`); there is no combined one.
