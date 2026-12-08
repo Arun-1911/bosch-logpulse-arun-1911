@@ -182,8 +182,10 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
         {graph.truncated &&
           " Some evidence was left out to keep the graph readable."}
       </p>
+      {/* Distinct keys: React must not reuse Cytoscape's container for the table, or cy.destroy()
+          empties the table it now holds. */}
       {asTable ? (
-        <div className="max-h-96 overflow-auto">
+        <div key="table" className="max-h-96 overflow-auto">
           <table className="w-full text-left text-xs" data-testid="graph-table">
             <thead className="text-slate-500">
               <tr>
@@ -227,6 +229,7 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
         </div>
       ) : (
         <div
+          key="graph"
           ref={ref}
           className="h-[28rem] w-full rounded border border-slate-200 bg-slate-50/50"
           role="img"

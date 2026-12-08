@@ -15,10 +15,15 @@ function renderAt(path: string) {
   );
 }
 
+/** Answers every request with `body`, except a successful dataset list, which gets [] unless body is a list. */
 function mockFetch(body: unknown, status = 200) {
-  return vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }),
-  );
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const datasetList = String(input) === "/api/datasets" && status === 200 && !Array.isArray(body);
+    return new Response(JSON.stringify(datasetList ? [] : body), {
+      status: datasetList ? 200 : status,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
 }
 
 describe("App shell", () => {
@@ -41,7 +46,9 @@ describe("App shell", () => {
   it("shows an error state when the API is unreachable", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
     renderAt("/");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the LogPulse API");
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.length).toBeGreaterThan(0);
+    for (const a of alerts) expect(a).toHaveTextContent("Cannot reach the LogPulse API");
   });
 
   it("lists datasets returned by the API", async () => {
