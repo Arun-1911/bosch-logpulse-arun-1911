@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../components/Notes";
 import { api, ApiError } from "../api/client";
 import type { AgentGraphView, AgentStep } from "../api/types";
 import { DatasetTabs, useIngestedDataset } from "../components/DatasetTabs";
@@ -12,12 +13,8 @@ export function AgentsPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Agents</h1>
-          <p className="text-sm text-slate-500">
-            The pipeline as a LangGraph graph: a supervisor routes one dataset
-            through each analysis agent in turn, then to the evaluator, the only
-            agent that reads labels.
-          </p>
+          <h1 className="page-title">Agents</h1>
+          <p className="page-lede">The pipeline as a LangGraph graph.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -51,7 +48,7 @@ function DatasetAgents({ datasetId }: { datasetId: string }) {
 const STATUS_TONE: Record<AgentStep["status"], string> = {
   ok: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   failed: "bg-red-50 text-red-800 ring-red-200",
-  skipped: "bg-slate-100 text-slate-600 ring-slate-200",
+  skipped: "bg-neutral-100 text-neutral-600 ring-neutral-200",
 };
 
 export function AgentsView({ view }: { view: AgentGraphView }) {
@@ -71,38 +68,54 @@ export function AgentsView({ view }: { view: AgentGraphView }) {
             : undefined
         }
       >
-        <ol className="space-y-2" data-testid="agent-list">
+        <ol className="relative" data-testid="agent-list">
           {agents.map((n, i) => {
             const s = steps.get(n.id);
             return (
               <li
                 key={n.id}
-                className="rounded-md border border-slate-200 p-3"
+                className="relative grid grid-cols-[2rem_1fr] gap-x-4 pb-5 last:pb-0"
                 data-agent={n.id}
               >
+                {i < agents.length - 1 && (
+                  <span aria-hidden className="absolute top-8 bottom-0 left-4 w-px -translate-x-1/2 bg-line" />
+                )}
+                <span
+                  aria-hidden
+                  className={`relative z-10 grid size-8 place-items-center rounded-full border font-mono text-[11px] ${
+                    s?.status === "ok"
+                      ? "border-ink bg-ink text-white"
+                      : s?.status === "failed"
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-line bg-white text-neutral-400"
+                  }`}
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0 pt-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="tabular-nums text-slate-400">{i + 1}.</span>
-                  <span className="font-medium text-slate-900">{n.id}</span>
+                  <span className="font-mono font-medium text-ink">{n.id}</span>
                   {n.reads_labels && (
-                    <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
                       reads labels · runs last
                     </span>
                   )}
                   {s && (
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ${STATUS_TONE[s.status]}`}
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${STATUS_TONE[s.status]}`}
                     >
                       {s.status} · {s.duration_s.toFixed(1)} s
                     </span>
                   )}
                   {n.command && (
-                    <code className="text-xs text-slate-500">{n.command}</code>
+                    <code className="ml-auto text-[11px] text-neutral-400">{n.command}</code>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-600">{n.role}</p>
+                <p className="mt-0.5 text-xs text-neutral-500">{n.role}</p>
                 {s && (
-                  <p className="mt-1 text-xs text-slate-800">{s.summary}</p>
+                  <p className="mt-1 text-xs text-neutral-800">{s.summary}</p>
                 )}
+                </div>
               </li>
             );
           })}
@@ -111,7 +124,7 @@ export function AgentsView({ view }: { view: AgentGraphView }) {
       <Panel title="Last run">
         {run ? (
           <div
-            className="space-y-2 text-xs text-slate-700"
+            className="space-y-2 text-xs text-neutral-700"
             data-testid="agent-run"
           >
             <p>
@@ -123,7 +136,7 @@ export function AgentsView({ view }: { view: AgentGraphView }) {
               started {fmtTs(run.started_at)}, from {run.start_from},{" "}
               {run.evaluate ? "with" : "without"} the evaluator.
             </p>
-            <p className="break-words text-slate-500">
+            <p className="break-words text-neutral-500">
               Path: {run.path.join(" → ")}
             </p>
           </div>
@@ -133,11 +146,11 @@ export function AgentsView({ view }: { view: AgentGraphView }) {
           </EmptyState>
         )}
       </Panel>
-      <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">
+      <Notes>
         {view.notes.map((n) => (
-          <li key={n}>{n}</li>
+          <li key={n}>• {n}</li>
         ))}
-      </ul>
+      </Notes>
     </div>
   );
 }

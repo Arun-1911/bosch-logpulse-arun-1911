@@ -152,7 +152,7 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
     <div className="space-y-2" data-testid="evidence-graph">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ul
-          className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600"
+          className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-600"
           aria-label="Legend"
         >
           {kinds.map((k) => (
@@ -165,14 +165,14 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
             </li>
           ))}
           <li className="flex items-center gap-1">
-            <span className="inline-block w-4 border-t-2 border-dashed border-slate-500" />{" "}
+            <span className="inline-block w-4 border-t-2 border-dashed border-neutral-500" />{" "}
             correlated with
           </li>
         </ul>
         <button
           type="button"
           onClick={() => setAsTable(!asTable)}
-          className="text-xs text-sky-700 hover:underline"
+          className="text-xs font-medium text-ink hover:text-brand-700"
         >
           {asTable ? "Show graph" : "Show as table"}
         </button>
@@ -187,7 +187,7 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
       {asTable ? (
         <div key="table" className="max-h-96 overflow-auto">
           <table className="w-full text-left text-xs" data-testid="graph-table">
-            <thead className="text-slate-500">
+            <thead className="text-neutral-500">
               <tr>
                 <th className="py-1 pr-2 font-medium">From</th>
                 <th className="py-1 pr-2 font-medium">Relation</th>
@@ -196,9 +196,9 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
             </thead>
             <tbody>
               {graph.edges.map((e, i) => (
-                <tr key={i} className="border-t border-slate-100 align-top">
+                <tr key={i} className="border-t border-neutral-100 align-top">
                   <td className="py-1 pr-2">
-                    <span className="text-slate-400">
+                    <span className="text-neutral-400">
                       {NODE_STYLE[byId.get(e.source)?.kind ?? "event"].name}
                     </span>{" "}
                     {byId.get(e.source)?.label}
@@ -206,18 +206,18 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
                   <td className="py-1 pr-2 whitespace-nowrap">
                     {RELATION[e.relation] ?? e.relation}
                     {e.basis.length > 0 && (
-                      <span className="block text-slate-500">
+                      <span className="block text-neutral-500">
                         {fmtBasis(e.basis)}
                       </span>
                     )}
                   </td>
                   <td className="py-1">
-                    <span className="text-slate-400">
+                    <span className="text-neutral-400">
                       {NODE_STYLE[byId.get(e.target)?.kind ?? "event"].name}
                     </span>{" "}
                     {byId.get(e.target)?.label}
                     {e.note && (
-                      <span className="block text-[11px] text-slate-400">
+                      <span className="block text-[11px] text-neutral-400">
                         {e.note}
                       </span>
                     )}
@@ -231,45 +231,45 @@ export function EvidenceGraphView({ graph }: { graph: EvidenceGraph }) {
         <div
           key="graph"
           ref={ref}
-          className="h-[28rem] w-full rounded border border-slate-200 bg-slate-50/50"
+          className="h-[28rem] w-full rounded border border-neutral-200 bg-neutral-50/50"
           role="img"
           aria-label="Evidence graph; use the table view for a text version"
         />
       )}
       {!asTable && (
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-neutral-400">
           Click a node or edge for details; scroll to zoom, drag to pan.
         </p>
       )}
       {selEdge && !asTable && (
         <div
-          className="rounded border border-slate-200 bg-white p-2 text-xs"
+          className="rounded border border-line bg-white p-2 text-xs"
           data-testid="graph-selection"
         >
           {byId.get(selEdge.source)?.label}{" "}
-          <span className="font-medium text-slate-800">
+          <span className="font-medium text-neutral-800">
             {RELATION[selEdge.relation] ?? selEdge.relation}
           </span>{" "}
           {byId.get(selEdge.target)?.label}
           {selEdge.basis.length > 0 && (
-            <p className="mt-0.5 text-slate-700">
+            <p className="mt-0.5 text-neutral-700">
               Basis: {fmtBasis(selEdge.basis)}
             </p>
           )}
           {selEdge.note && (
-            <p className="mt-0.5 break-all text-slate-500">{selEdge.note}</p>
+            <p className="mt-0.5 break-all text-neutral-500">{selEdge.note}</p>
           )}
         </div>
       )}
       {sel && !asTable && (
         <div
-          className="rounded border border-slate-200 bg-white p-2 text-xs"
+          className="rounded border border-line bg-white p-2 text-xs"
           data-testid="graph-selection"
         >
-          <span className="text-slate-400">{NODE_STYLE[sel.kind].name}</span>{" "}
-          <span className="font-medium text-slate-800">{sel.label}</span>
+          <span className="text-neutral-400">{NODE_STYLE[sel.kind].name}</span>{" "}
+          <span className="font-medium text-neutral-800">{sel.label}</span>
           {sel.detail && (
-            <p className="mt-0.5 break-all text-slate-600">{sel.detail}</p>
+            <p className="mt-0.5 break-all text-neutral-600">{sel.detail}</p>
           )}
         </div>
       )}

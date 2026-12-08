@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../components/Notes";
+import { KpiGrid } from "../components/KpiGrid";
 import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { CorrelationRun, IncidentQuery, Severity } from "../api/types";
@@ -29,14 +31,8 @@ export function IncidentsPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Incidents &amp; correlation
-          </h1>
-          <p className="text-sm text-slate-500">
-            Anomalies grouped by shared VM, request, template or location (BGL
-            rack alerts: by time on the machine). Every link says why it exists;
-            links are correlation, not causation.
-          </p>
+          <h1 className="page-title">Incidents &amp; correlation</h1>
+          <p className="page-lede">Anomalies linked by shared VM, request, template or location.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -91,8 +87,7 @@ function RunFacts({ r }: { r: CorrelationRun }) {
   const hubs = Object.entries(r.hub_keys_excluded);
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {(
+      <KpiGrid facts={(
           [
             [
               "Anomalies grouped",
@@ -124,27 +119,17 @@ function RunFacts({ r }: { r: CorrelationRun }) {
               `detection ${r.detection_config_hash} · ${r.duration_s.toFixed(1)} s`,
             ],
           ] as [string, string, string][]
-        ).map(([label, value, hint]) => (
-          <div
-            key={label}
-            className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
-          >
-            <dt className="text-xs text-slate-500">{label}</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
-              {value}
-            </dd>
-            <dd className="text-[11px] text-slate-400">{hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-slate-600">{r.method}</p>
-      {hubs.length > 0 && (
-        <p className="text-xs text-slate-500">
-          Not used as correlation keys (shared by too many VM sessions to
-          identify a request):{" "}
-          {hubs.map(([k, n]) => `${k} (${fmtInt(n)} sessions)`).join(", ")}
-        </p>
-      )}
+        )} />
+      <Notes title="Method">
+        <li>{r.method}</li>
+        {hubs.length > 0 && (
+          <li>
+            Not used as correlation keys (shared by too many VM sessions to
+            identify a request):{" "}
+            {hubs.map(([k, n]) => `${k} (${fmtInt(n)} sessions)`).join(", ")}
+          </li>
+        )}
+      </Notes>
     </div>
   );
 }
@@ -173,13 +158,13 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
     setOffset(0);
     setSelected(null);
   };
-  const cls = "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm";
+  const cls = "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm";
   const current = selected ?? q.data?.items[0]?.incident_id ?? null;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Severity</span>
+          <span className="text-neutral-500">Severity</span>
           <select
             aria-label="Severity"
             className={cls}
@@ -198,7 +183,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
           </select>
         </label>
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Correlated by</span>
+          <span className="text-neutral-500">Correlated by</span>
           <select
             aria-label="Correlated by"
             className={cls}
@@ -214,7 +199,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
           </select>
         </label>
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Sort</span>
+          <span className="text-neutral-500">Sort</span>
           <select
             aria-label="Sort"
             className={cls}
@@ -226,7 +211,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
             <option value="size">Size</option>
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-slate-600">
+        <label className="flex items-center gap-1.5 text-neutral-600">
           <input
             type="checkbox"
             checked={multi}
@@ -238,7 +223,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
       {q.isPending && <Loading label="Loading incidents…" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data && q.data.total === 0 && (
-        <p className="p-4 text-sm text-slate-500">
+        <p className="p-4 text-sm text-neutral-500">
           No incidents match these filters.
         </p>
       )}
@@ -246,7 +231,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
             <ul
-              className="divide-y divide-slate-100 rounded border border-slate-200"
+              className="divide-y divide-neutral-100 rounded border border-neutral-200"
               data-testid="incident-list"
             >
               {q.data.items.map((i) => (
@@ -255,15 +240,15 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
                     type="button"
                     onClick={() => setSelected(i.incident_id)}
                     aria-current={i.incident_id === current}
-                    className={`w-full px-3 py-2 text-left text-xs hover:bg-slate-50 ${i.incident_id === current ? "bg-sky-50" : ""}`}
+                    className={`w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 ${i.incident_id === current ? "bg-neutral-100/70 shadow-[inset_2px_0_0_var(--color-brand-600)]" : ""}`}
                   >
                     <span className="flex items-center gap-2">
                       <SeverityBadge severity={i.severity} />
-                      <span className="font-medium text-slate-800">
+                      <span className="font-medium text-neutral-800">
                         {i.title}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-slate-500">
+                    <span className="mt-0.5 block text-neutral-500">
                       {i.incident_id} · {fmtTs(i.detected_at ?? i.start_ts)} ·{" "}
                       {i.anomaly_ids.length} anomal
                       {i.anomaly_ids.length === 1 ? "y" : "ies"}
@@ -274,7 +259,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
                 </li>
               ))}
             </ul>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-2 flex items-center justify-between text-xs text-neutral-500">
               <span>
                 {offset + 1}–{Math.min(offset + PAGE, q.data.total)} of{" "}
                 {fmtInt(q.data.total)}
@@ -284,7 +269,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
                   type="button"
                   disabled={offset === 0}
                   onClick={() => (setOffset(offset - PAGE), setSelected(null))}
-                  className="text-sky-700 disabled:text-slate-300"
+                  className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
                 >
                   Previous
                 </button>
@@ -292,7 +277,7 @@ function IncidentBrowser({ datasetId }: { datasetId: string }) {
                   type="button"
                   disabled={offset + PAGE >= q.data.total}
                   onClick={() => (setOffset(offset + PAGE), setSelected(null))}
-                  className="text-sky-700 disabled:text-slate-300"
+                  className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
                 >
                   Next
                 </button>

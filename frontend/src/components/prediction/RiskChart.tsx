@@ -10,6 +10,7 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef } from "react";
 import type { RiskSeries } from "../../api/types";
+import { CHART, chartTooltip } from "../../lib/format";
 
 echarts.use([
   LineChart,
@@ -24,8 +25,8 @@ echarts.use([
 
 const HOUR_MS = 3_600_000;
 const INITIAL_DAYS = 14; // a year of hourly points is unreadable at once; the slider pans
-const LINE = "#257de0"; // categorical slot 1
-const WARN = "#dc3c3d"; // status: critical (legend-labelled, never colour alone)
+const LINE = CHART.ink; // the one series
+const WARN = CHART.brand; // warnings (legend-labelled, never colour alone)
 
 /** Risk index per forecast hour; a null is inserted across collection gaps so the line breaks there. */
 export function riskLine(series: RiskSeries): [string, number | null][] {
@@ -54,7 +55,7 @@ export function RiskChart({ series }: { series: RiskSeries }) {
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, undefined, { renderer: "canvas" });
-    const axisLabel = { color: "#64748b", fontSize: 11 };
+    const axisLabel = { color: CHART.muted, fontSize: 10.5, fontFamily: CHART.font };
     const last = series.points.at(-1);
     const initialStart = last
       ? Date.parse(last.issued_at) - // local, as ECharts parses the axis values
@@ -62,18 +63,20 @@ export function RiskChart({ series }: { series: RiskSeries }) {
       : undefined;
     chart.setOption({
       animation: false,
+      textStyle: { fontFamily: CHART.font },
       grid: { left: 44, right: 16, top: 36, bottom: 56 },
       legend: {
         top: 0,
         left: 0,
-        textStyle: { color: "#334155", fontSize: 11 },
+        textStyle: { color: CHART.text, fontSize: 11 },
         itemWidth: 14,
         itemHeight: 8,
+        icon: "roundRect",
       },
       xAxis: {
         type: "time",
         axisLabel,
-        axisLine: { lineStyle: { color: "#cbd5e1" } },
+        axisLine: { lineStyle: { color: CHART.axis } },
         splitLine: { show: false },
       },
       yAxis: {
@@ -82,15 +85,28 @@ export function RiskChart({ series }: { series: RiskSeries }) {
         max: 100,
         interval: 25,
         axisLabel,
-        splitLine: { lineStyle: { color: "#f1f5f9" } },
+        splitLine: { lineStyle: { color: CHART.grid, type: "dashed" } },
       },
       dataZoom: [
         { type: "inside", startValue: initialStart },
-        { type: "slider", height: 18, bottom: 6, startValue: initialStart },
+        {
+          type: "slider",
+          height: 16,
+          bottom: 6,
+          startValue: initialStart,
+          borderColor: "transparent",
+          backgroundColor: CHART.grid,
+          fillerColor: "rgba(12,12,13,0.06)",
+          handleStyle: { color: "#fff", borderColor: CHART.brand },
+          moveHandleStyle: { color: CHART.brand },
+          dataBackground: { lineStyle: { color: CHART.muted }, areaStyle: { color: CHART.axis } },
+          textStyle: { color: CHART.muted, fontSize: 10 },
+        },
       ],
       tooltip: {
+        ...chartTooltip,
         trigger: "axis",
-        axisPointer: { type: "line", lineStyle: { color: "#94a3b8" } },
+        axisPointer: { type: "line", lineStyle: { color: CHART.ink, width: 1 } },
         formatter: (
           params: { value: [string, number | null]; seriesName: string }[],
         ) => {
@@ -114,18 +130,25 @@ export function RiskChart({ series }: { series: RiskSeries }) {
           showSymbol: false,
           sampling: "lttb",
           connectNulls: false,
-          lineStyle: { width: 2, color: LINE },
+          lineStyle: { width: 1.5, color: LINE },
           itemStyle: { color: LINE },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: "rgba(12,12,13,0.10)" },
+              { offset: 1, color: "rgba(12,12,13,0)" },
+            ]),
+          },
           data: line,
           markLine: {
             silent: true,
             symbol: "none",
-            lineStyle: { color: "#475569", type: "dashed", width: 1 },
+            lineStyle: { color: CHART.brand, type: [4, 4], width: 1 },
             label: {
               formatter: `warning at ≥ ${series.warning_threshold}`,
               position: "insideEndTop",
-              color: "#334155",
-              fontSize: 11,
+              color: CHART.brand,
+              fontSize: 10.5,
+              fontWeight: 600,
             },
             data: [{ yAxis: series.warning_threshold }],
           },
@@ -134,7 +157,7 @@ export function RiskChart({ series }: { series: RiskSeries }) {
           name: `Warning (risk index ≥ ${series.warning_threshold})`,
           type: "scatter",
           symbolSize: 8,
-          itemStyle: { color: WARN, borderColor: "#ffffff", borderWidth: 2 },
+          itemStyle: { color: WARN, borderColor: "#ffffff", borderWidth: 2, shadowBlur: 6, shadowColor: "rgba(226,0,21,0.35)" },
           data: warnings,
         },
       ],

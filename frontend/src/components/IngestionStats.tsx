@@ -24,7 +24,7 @@ export function IngestionStats({ datasetId }: { datasetId: string }) {
     ["Unknown levels", s.unknown_level, "severity token not recognised"],
   ];
   return (
-    <div className="mt-4 space-y-3 border-t border-slate-100 pt-4" data-testid={`ingestion-${datasetId}`}>
+    <div className="mt-4 space-y-3 border-t border-neutral-100 pt-4" data-testid={`ingestion-${datasetId}`}>
       <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <Fact label="Lines ingested" value={fmt(s.lines_read)} />
         <Fact label="Labelled units" value={fmt(s.ground_truth_units)} hint="evaluation only" />
@@ -35,19 +35,19 @@ export function IngestionStats({ datasetId }: { datasetId: string }) {
         <caption className="sr-only">Data quality counts</caption>
         <tbody>
           {quality.map(([label, value, hint]) => (
-            <tr key={label} className="border-b border-slate-50">
-              <th scope="row" className="py-1 pr-2 font-normal text-slate-600">
+            <tr key={label} className="border-b border-neutral-50">
+              <th scope="row" className="py-1 pr-2 font-normal text-neutral-600">
                 {label}
               </th>
-              <td className={`py-1 pr-2 text-right tabular-nums ${value > 0 ? "font-medium text-amber-700" : "text-slate-500"}`}>
+              <td className={`py-1 pr-2 text-right tabular-nums ${value > 0 ? "font-medium text-amber-700" : "text-neutral-500"}`}>
                 {fmt(value)}
               </td>
-              <td className="hidden py-1 text-slate-400 sm:table-cell">{hint}</td>
+              <td className="hidden py-1 text-neutral-400 sm:table-cell">{hint}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="break-words text-xs text-slate-500">
+      <p className="break-words text-xs text-neutral-500">
         Files:{" "}
         {Object.entries(s.files)
           .map(([f, n]) => `${f} (${fmt(n)})`)
@@ -61,11 +61,11 @@ export function IngestionStats({ datasetId }: { datasetId: string }) {
 function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-neutral-500">
         {label}
-        {hint && <span className="text-slate-400"> ({hint})</span>}
+        {hint && <span className="text-neutral-400"> ({hint})</span>}
       </p>
-      <p className="font-semibold tabular-nums text-slate-900">{value}</p>
+      <p className="font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }
