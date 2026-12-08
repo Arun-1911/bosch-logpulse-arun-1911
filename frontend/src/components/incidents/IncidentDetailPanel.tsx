@@ -1,0 +1,116 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../api/client";
+import { fmtDetector, fmtTs } from "../../lib/format";
+import { SeverityBadge } from "../detection/AnomalyTable";
+import { ErrorState, Loading } from "../StateViews";
+import { EvidenceGraphView, fmtBasis } from "./EvidenceGraphView";
+
+export function IncidentDetailPanel({
+  datasetId,
+  incidentId,
+}: {
+  datasetId: string;
+  incidentId: string;
+}) {
+  const q = useQuery({
+    queryKey: ["incident", datasetId, incidentId],
+    queryFn: ({ signal }) => api.incident(datasetId, incidentId, signal),
+  });
+  if (q.isPending) return <Loading label="Loading incident…" />;
+  if (q.isError)
+    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const { incident: inc, anomalies, graph } = q.data;
+  const title = new Map(anomalies.map((a) => [a.anomaly_id, a.title]));
+  return (
+    <section
+      className="space-y-4"
+      data-testid="incident-detail"
+      aria-label="Incident detail"
+    >
+      <div>
+        <p className="text-xs text-slate-500">{inc.incident_id}</p>
+        <h3 className="font-semibold text-slate-900">
+          {inc.title} <SeverityBadge severity={inc.severity} />
+        </h3>
+        <p className="text-sm text-slate-600">{inc.summary}</p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
+          <dt className="text-slate-500">Span</dt>
+          <dd className="tabular-nums">
+            {fmtTs(inc.start_ts)} → {fmtTs(inc.end_ts)}
+          </dd>
+          <dt className="text-slate-500">First alert</dt>
+          <dd className="tabular-nums">{fmtTs(inc.detected_at)}</dd>
+          <dt className="text-slate-500">Correlated by</dt>
+          <dd>
+            {inc.correlation_basis.length
+              ? fmtBasis(inc.correlation_basis)
+              : "nothing (single anomaly)"}
+          </dd>
+          {inc.services.length > 0 && (
+            <>
+              <dt className="text-slate-500">Services</dt>
+              <dd>{inc.services.join(", ")}</dd>
+            </>
+          )}
+        </dl>
+      </div>
+      <div>
+        <h4 className="text-xs font-medium text-slate-700">
+          Member anomalies ({anomalies.length})
+        </h4>
+        <ul className="mt-1 space-y-1 text-xs">
+          {anomalies.map((a) => (
+            <li
+              key={a.anomaly_id}
+              className="flex flex-wrap items-baseline gap-2"
+            >
+              <SeverityBadge severity={a.severity} />
+              <span className="tabular-nums text-slate-500">
+                {fmtTs(a.detected_at ?? a.start_ts)}
+              </span>
+              <span className="text-slate-500">{fmtDetector(a.detector)}</span>
+              <span className="text-slate-800">{a.title}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {inc.links.length > 0 && (
+        <div className="overflow-x-auto">
+          <h4 className="text-xs font-medium text-slate-700">
+            Why these were grouped
+          </h4>
+          <table
+            className="mt-1 w-full text-left text-xs"
+            data-testid="incident-links"
+          >
+            <tbody>
+              {inc.links.map((l) => (
+                <tr
+                  key={`${l.source}|${l.target}`}
+                  className="border-t border-slate-100 align-top"
+                >
+                  <td className="py-1 pr-2">
+                    {title.get(l.source) ?? l.source}
+                  </td>
+                  <td className="py-1 pr-2 whitespace-nowrap font-medium text-slate-700">
+                    {fmtBasis(l.basis)}
+                  </td>
+                  <td className="py-1 pr-2">
+                    {title.get(l.target) ?? l.target}
+                  </td>
+                  <td className="py-1 text-slate-400">{l.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div>
+        <h4 className="mb-1 text-xs font-medium text-slate-700">
+          Evidence graph
+        </h4>
+        <EvidenceGraphView graph={graph} />
+      </div>
+    </section>
+  );
+}

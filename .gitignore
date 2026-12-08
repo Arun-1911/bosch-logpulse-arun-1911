@@ -30,3 +30,8 @@ frontend/coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Playwright end-to-end runs
+frontend/e2e/.data/
+frontend/test-results/
+frontend/playwright-report/

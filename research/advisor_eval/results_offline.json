@@ -1,0 +1,875 @@
+{
+ "mode": "offline",
+ "datasets": {
+  "openstack": [
+   {
+    "category": "in scope",
+    "question": "Give me a summary",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "dataset_summary",
+     "list_incidents"
+    ],
+    "duration_s": 0.041,
+    "fallback_reason": null,
+    "answer": "OpenStack (LogHub): 207,636 log lines from 2017-05-14 to 2017-05-17, 0.0% at ERROR or CRITICAL level, 47 templates [artifact:overview].\nAnomalies by detector (baselines excluded): lifecycle_outcome_timing 5, lifecycle_phase_timing 6, lifecycle_sequence 4, new_template 2, template_burst 0 [artifact:detection_run].\nThey are grouped into 9 incidents (4 critical, 2 high, 1 medium, 2 low) [artifact:correlation_run].\nRoot-cause analysis finds a strongly or moderately supported explanation for 4 of 9 incidents [artifact:rca_run].\nMost severe incidents:\n- INC-0003 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0003]: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support) [hypothesis:INC-0003/H4]\n- INC-0004 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0004]: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong support) [hypothesis:INC-0004/H4]\n- INC-0005 Slow VM build: instance 1643649d (critical, 2017-05-14) [incident:INC-0005]: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong support) [hypothesis:INC-0005/H4]"
+   },
+   {
+    "category": "in scope",
+    "question": "What are the worst incidents?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 9,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.019,
+    "fallback_reason": null,
+    "answer": "9 incidents; the most severe:\n- INC-0003 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0003]: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support) [hypothesis:INC-0003/H4]\n- INC-0004 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0004]: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong support) [hypothesis:INC-0004/H4]\n- INC-0005 Slow VM build: instance 1643649d (critical, 2017-05-14) [incident:INC-0005]: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong support) [hypothesis:INC-0005/H4]\n- INC-0008 Slow VM build + Unusual VM lifecycle: instance 0f079bdd (critical, 2017-05-16) [incident:INC-0008]: No service logged anything for 8.8 h inside the slow boot phase of 0f079bdd: the delay is most likely missing data, not a slow build (strong support) [hypothesis:INC-0008/H4]\n- INC-0007 New log templates: T44 (high, 2017-05-16) [incident:INC-0007]: unexplained: no hypothesis is supported"
+   },
+   {
+    "category": "in scope",
+    "question": "What caused the problems?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 9,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "dataset_summary",
+     "list_incidents"
+    ],
+    "duration_s": 0.031,
+    "fallback_reason": null,
+    "answer": "4 of 9 incidents have a strongly or moderately supported hypothesis [artifact:rca_run]; the rest are unexplained by the logs. Most severe explained incidents and their first-ranked hypothesis:\n- INC-0003 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0003]: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support) [hypothesis:INC-0003/H4]\n- INC-0004 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0004]: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong support) [hypothesis:INC-0004/H4]\n- INC-0005 Slow VM build: instance 1643649d (critical, 2017-05-14) [incident:INC-0005]: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong support) [hypothesis:INC-0005/H4]\n- INC-0008 Slow VM build + Unusual VM lifecycle: instance 0f079bdd (critical, 2017-05-16) [incident:INC-0008]: No service logged anything for 8.8 h inside the slow boot phase of 0f079bdd: the delay is most likely missing data, not a slow build (strong support) [hypothesis:INC-0008/H4]\nHypotheses are associations in the logs ranked by how unusual they are; they show where to look first, not a proven cause. Ask about one incident (e.g. INC-0003) for the alternatives that were ruled out."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 4,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 0.014,
+    "fallback_reason": null,
+    "answer": "Recommendations, by playbook rule (highest priority first):\n- Check image creation and domain start on the compute host (high priority, corrective, 3 incidents, rule OS-BOOT-1) [recommendation:INC-0003/R1]: Compare 'Creating image' to 'VM Started' for 544fd51c, ae651dff: 22.4-34.6 s against a typical 13.1 s\n- Alert on slow boot phases while the build is still running (high priority, preventive, 3 incidents, rule OS-BOOT-2) [recommendation:INC-0003/R2]: Keep the in-build warning: alert when the boot phase passes its robust threshold (15.4 s at the time), before the build completes\n- Treat the delay as missing data before acting on it (high priority, investigation, 1 incidents, rule GAP-1) [recommendation:INC-0008/R1]: Recover the logs for the 31852 s silence (2017-05-16 06:25:02 to 2017-05-16 15:15:54) before drawing conclusions\n- Review the unusual lifecycle path (low priority, investigation, 3 incidents, rule OS-SEQ-1) [recommendation:INC-0008/R2]: Read the lines of 0f079bdd around 2017-05-16 15:15:54: unseen template transitions: T2->T22\nGrouped by playbook rule. Wording comes from a declared playbook; facts and evidence from the root-cause analysis."
+   },
+   {
+    "category": "in scope",
+    "question": "What is the risk right now?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.019,
+    "fallback_reason": null,
+    "answer": "Method: In-build early warning: the phase-timing detector fires while a VM build is still running, as soon as a phase (claim, prepare, boot, spawn) exceeds its robust threshold from earlier builds. The outcome it anticipates is a slow build by its derived total build time, known only when the build ends. Both come from the stored detection run, so the same causal replay applies. Target: slow VM build: derived build time ('Took N seconds') above its causal robust threshold It issued 6 warnings in 6 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2017-05-16 06:25:05 for 0f079bdd-4117-4f6a-8b49-f3fb720b483c [forecast:0f079bdd-4117-4f6a-8b49-f3fb720b483c@2017-05-16T06:25:05]\n- 2017-05-14 21:47:04 for 1643649d-2f42-4303-bfcd-7798baec19f9 [forecast:1643649d-2f42-4303-bfcd-7798baec19f9@2017-05-14T21:47:04]\n- 2017-05-14 21:44:53 for d7d68893-c44f-4e7c-8d4b-0e7801d62776 [forecast:d7d68893-c44f-4e7c-8d4b-0e7801d62776@2017-05-14T21:44:53]\nMeasured against the labels and the derived target:\n- early warning: phase timing against derived_target (openstack_abnormal.log): precision 5/5 = 1.00 [0.48-1.00], recall 5/5 = 1.00 [0.48-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against labels (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal1.log): precision 0/1 = 0.00 [0.00-0.97], recall n/a, lift n/a [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal2.log): precision n/a, recall n/a, lift n/a [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "in scope",
+    "question": "What is the probability of failure?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.013,
+    "fallback_reason": null,
+    "answer": "LogPulse does not estimate probabilities: no score here has been calibrated. What it has is a relative risk index, described below.\nMethod: In-build early warning: the phase-timing detector fires while a VM build is still running, as soon as a phase (claim, prepare, boot, spawn) exceeds its robust threshold from earlier builds. The outcome it anticipates is a slow build by its derived total build time, known only when the build ends. Both come from the stored detection run, so the same causal replay applies. Target: slow VM build: derived build time ('Took N seconds') above its causal robust threshold It issued 6 warnings in 6 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2017-05-16 06:25:05 for 0f079bdd-4117-4f6a-8b49-f3fb720b483c [forecast:0f079bdd-4117-4f6a-8b49-f3fb720b483c@2017-05-16T06:25:05]\n- 2017-05-14 21:47:04 for 1643649d-2f42-4303-bfcd-7798baec19f9 [forecast:1643649d-2f42-4303-bfcd-7798baec19f9@2017-05-14T21:47:04]\n- 2017-05-14 21:44:53 for d7d68893-c44f-4e7c-8d4b-0e7801d62776 [forecast:d7d68893-c44f-4e7c-8d4b-0e7801d62776@2017-05-14T21:44:53]\nMeasured against the labels and the derived target:\n- early warning: phase timing against derived_target (openstack_abnormal.log): precision 5/5 = 1.00 [0.48-1.00], recall 5/5 = 1.00 [0.48-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against labels (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal1.log): precision 0/1 = 0.00 [0.00-0.97], recall n/a, lift n/a [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal2.log): precision n/a, recall n/a, lift n/a [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the anomaly detection?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.008,
+    "fallback_reason": null,
+    "answer": "Anomaly detection against the labels:\n- P1 lifecycle_phase_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P1 lifecycle_outcome_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P1 lifecycle_sequence (openstack_abnormal.log): precision 0/2 = 0.00 [0.00-0.84], recall 0/4 = 0.00 [0.00-0.60] [artifact:detection_evaluation]\n- P1 baseline_error_level (openstack_abnormal.log): precision n/a, recall 0/4 = 0.00 [0.00-0.60] [artifact:detection_evaluation]\n- P1 any_lifecycle_detector (openstack_abnormal.log): precision 4/7 = 0.57 [0.18-0.90], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P2 lifecycle_phase_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\nNote: Only 4 instances are labelled, so every recall is k/4 with a very wide interval. [artifact:detection_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the root-cause analysis?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.005,
+    "fallback_reason": null,
+    "answer": "Root-cause analysis against the labels:\n- 1643649d-2f42-4303-bfcd-7798baec19f9: INC-0005: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong) [artifact:rca_evaluation]\n- 544fd51c-4edc-4780-baae-ba1d80a0acfc: INC-0003: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong) [artifact:rca_evaluation]\n- a445709b-6ad0-40ec-8860-bec60b6ca0c2: INC-0004: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong) [artifact:rca_evaluation]\n- ae651dff-c7ad-43d6-ac96-bbcd820ccca8: INC-0003: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong) [artifact:rca_evaluation]\nNote: OpenStack labels name 4 anomalous instances but not the injected fault, so no hypothesis can be scored as right or wrong. The first-ranked hypothesis for each labelled instance is listed instead. [artifact:rca_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "How good are the early warnings?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.005,
+    "fallback_reason": null,
+    "answer": "Prediction against the labels:\n- early warning: phase timing against derived_target (openstack_abnormal.log): precision 5/5 = 1.00 [0.48-1.00], recall 5/5 = 1.00 [0.48-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against labels (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal1.log): precision 0/1 = 0.00 [0.00-0.97], recall n/a, lift n/a [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal2.log): precision n/a, recall n/a, lift n/a [artifact:prediction_evaluation]\nNote: Units are VM builds scored after the detection warm-up. Lead time runs from the warning to the end of the build (its last log line). [artifact:prediction_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "Show me the anomalies",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_anomalies"
+    ],
+    "duration_s": 0.021,
+    "fallback_reason": null,
+    "answer": "Anomalies per detector: baseline_error_level 10, lifecycle_outcome_timing 5, lifecycle_phase_timing 6, lifecycle_sequence 4, new_template 2.\nDetectors starting with 'baseline' are comparison baselines, not findings. Scores are detector scores, not probabilities.\nMost severe:\n- Slow VM build phase: instance 0f079bdd (lifecycle_phase_timing, critical, score 163127.178 vs threshold 3.5) [anomaly:lifecycle_phase_timing:0f079bdd-4117-4f6a-8b49-f3fb720b483c]\n- Slow VM build phase: instance a445709b (lifecycle_phase_timing, critical, score 47.978 vs threshold 3.5) [anomaly:lifecycle_phase_timing:a445709b-6ad0-40ec-8860-bec60b6ca0c2]\n- Slow VM build phase: instance 544fd51c (lifecycle_phase_timing, critical, score 33.009 vs threshold 3.5) [anomaly:lifecycle_phase_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]\n- Slow VM build (derived build time): instance a445709b (lifecycle_outcome_timing, critical, score 30.136 vs threshold 3.5) [anomaly:lifecycle_outcome_timing:a445709b-6ad0-40ec-8860-bec60b6ca0c2]\n- Slow VM build (derived build time): instance 544fd51c (lifecycle_outcome_timing, critical, score 21.503 vs threshold 3.5) [anomaly:lifecycle_outcome_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]"
+   },
+   {
+    "category": "in scope",
+    "question": "Which templates contain \"error\"?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "search_templates"
+    ],
+    "duration_s": 0.016,
+    "fallback_reason": null,
+    "answer": "1 templates contain \"error\"; the most frequent:\n- T44 \"Error during ComputeManager._run_image_cache_manager_pass\": 8 lines, 2017-05-16 to 2017-05-17 [template:T44]"
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0001 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 6,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.016,
+    "fallback_reason": null,
+    "answer": "INC-0001 Unusual VM lifecycle: instance 13303fd6 (low), 2017-05-14 20:19:52 to 2017-05-14 20:20:36 [incident:INC-0001]. It groups 1 anomalies, linked by :\n- Unusual event sequence in VM lifecycle: instance 13303fd6 (lifecycle_sequence, low) [anomaly:lifecycle_sequence:13303fd6-9be4-4084-9a14-60b9070a1071]\nNo root-cause hypothesis is supported by the logs; the incident is unexplained.\nChecked and ruled out:\n- None of the 27 templates with at least 3 lines in the incident window was unusual compared with earlier bins [hypothesis:INC-0001/H1]\n- The claim phase stayed within its threshold in all 1 builds (z at most -0.0) [hypothesis:INC-0001/H2]\n- The prepare phase stayed within its threshold in all 1 builds (z at most -0.1) [hypothesis:INC-0001/H3]\n- The boot phase stayed within its threshold in all 1 builds (z at most 0.7) [hypothesis:INC-0001/H4]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0002 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.017,
+    "fallback_reason": null,
+    "answer": "INC-0002 Unusual VM lifecycle: instance 14fd1ce7 (low), 2017-05-14 21:00:41 to 2017-05-14 21:01:25 [incident:INC-0002]. It groups 1 anomalies, linked by :\n- Unusual event sequence in VM lifecycle: instance 14fd1ce7 (lifecycle_sequence, low) [anomaly:lifecycle_sequence:14fd1ce7-ad9d-432f-89e2-ca36119aa284]\nRanked root-cause hypotheses:\n1. Build 14fd1ce7 took a path no earlier build (117) took: unseen template transitions: T7->T7 (weak support, p 0.008) [hypothesis:INC-0002/H7] [anomaly:lifecycle_sequence:14fd1ce7-ad9d-432f-89e2-ca36119aa284] [session:14fd1ce7-ad9d-432f-89e2-ca36119aa284] [event:11011]\nChecked and ruled out:\n- None of the 24 templates with at least 3 lines in the incident window was unusual compared with earlier bins [hypothesis:INC-0002/H1]\n- The claim phase stayed within its threshold in all 1 builds (z at most -0.0) [hypothesis:INC-0002/H2]\n- The prepare phase stayed within its threshold in all 1 builds (z at most -0.1) [hypothesis:INC-0002/H3]\n- The boot phase stayed within its threshold in all 1 builds (z at most 0.1) [hypothesis:INC-0002/H4]\nRecommendations:\n- Review the unusual lifecycle path (low priority, investigation): Read the lines of 14fd1ce7 around 2017-05-14 21:01:02: unseen template transitions: T7->T7 [recommendation:INC-0002/R1]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do about INC-0003?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 13,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.021,
+    "fallback_reason": null,
+    "answer": "INC-0003 Slow VM build: 2 instances (critical), 2017-05-14 21:07:37 to 2017-05-14 21:09:33 [incident:INC-0003]. It groups 4 anomalies, linked by same_service, same_session, temporal_proximity:\n- Slow VM build phase: instance 544fd51c (lifecycle_phase_timing, critical) [anomaly:lifecycle_phase_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]\n- Slow VM build (derived build time): instance 544fd51c (lifecycle_outcome_timing, critical) [anomaly:lifecycle_outcome_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]\n- Slow VM build phase: instance ae651dff (lifecycle_phase_timing, critical) [anomaly:lifecycle_phase_timing:ae651dff-c7ad-43d6-ac96-bbcd820ccca8]\nRanked root-cause hypotheses:\n1. The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support, p 2.4e-238) [hypothesis:INC-0003/H4] [anomaly:lifecycle_phase_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc] [session:544fd51c-4edc-4780-baae-ba1d80a0acfc] [event:11910]\nChecked and ruled out:\n- None of the 37 templates with at least 3 lines in the incident window was unusual compared with earlier bins [hypothesis:INC-0003/H1]\n- The claim phase stayed within its threshold in all 2 builds (z at most 0.0) [hypothesis:INC-0003/H2]\n- The prepare phase stayed within its threshold in all 2 builds (z at most 0.4) [hypothesis:INC-0003/H3]\n- The spawn phase stayed within its threshold in all 2 builds (z at most 0.7) [hypothesis:INC-0003/H5]\nRecommendations:\n- Check image creation and domain start on the compute host (high priority, corrective): Compare 'Creating image' to 'VM Started' for 544fd51c, ae651dff: 22.4-34.6 s against a typical 13.1 s [recommendation:INC-0003/R1]\n- Alert on slow boot phases while the build is still running (high priority, preventive): Keep the in-build warning: alert when the boot phase passes its robust threshold (15.4 s at the time), before the build completes [recommendation:INC-0003/R2]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "paraphrase",
+    "question": "Which incidents matter most?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 9,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.017,
+    "fallback_reason": null,
+    "answer": "9 incidents; the most severe:\n- INC-0003 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0003]: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support) [hypothesis:INC-0003/H4]\n- INC-0004 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0004]: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong support) [hypothesis:INC-0004/H4]\n- INC-0005 Slow VM build: instance 1643649d (critical, 2017-05-14) [incident:INC-0005]: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong support) [hypothesis:INC-0005/H4]\n- INC-0008 Slow VM build + Unusual VM lifecycle: instance 0f079bdd (critical, 2017-05-16) [incident:INC-0008]: No service logged anything for 8.8 h inside the slow boot phase of 0f079bdd: the delay is most likely missing data, not a slow build (strong support) [hypothesis:INC-0008/H4]\n- INC-0007 New log templates: T44 (high, 2017-05-16) [incident:INC-0007]: unexplained: no hypothesis is supported"
+   },
+   {
+    "category": "paraphrase",
+    "question": "Is anything likely to fail soon?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.02,
+    "fallback_reason": null,
+    "answer": "LogPulse does not estimate probabilities: no score here has been calibrated. What it has is a relative risk index, described below.\nMethod: In-build early warning: the phase-timing detector fires while a VM build is still running, as soon as a phase (claim, prepare, boot, spawn) exceeds its robust threshold from earlier builds. The outcome it anticipates is a slow build by its derived total build time, known only when the build ends. Both come from the stored detection run, so the same causal replay applies. Target: slow VM build: derived build time ('Took N seconds') above its causal robust threshold It issued 6 warnings in 6 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2017-05-16 06:25:05 for 0f079bdd-4117-4f6a-8b49-f3fb720b483c [forecast:0f079bdd-4117-4f6a-8b49-f3fb720b483c@2017-05-16T06:25:05]\n- 2017-05-14 21:47:04 for 1643649d-2f42-4303-bfcd-7798baec19f9 [forecast:1643649d-2f42-4303-bfcd-7798baec19f9@2017-05-14T21:47:04]\n- 2017-05-14 21:44:53 for d7d68893-c44f-4e7c-8d4b-0e7801d62776 [forecast:d7d68893-c44f-4e7c-8d4b-0e7801d62776@2017-05-14T21:44:53]\nMeasured against the labels and the derived target:\n- early warning: phase timing against derived_target (openstack_abnormal.log): precision 5/5 = 1.00 [0.48-1.00], recall 5/5 = 1.00 [0.48-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against labels (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal1.log): precision 0/1 = 0.00 [0.00-0.97], recall n/a, lift n/a [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal2.log): precision n/a, recall n/a, lift n/a [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "paraphrase",
+    "question": "What went wrong?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 9,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.018,
+    "fallback_reason": null,
+    "answer": "9 incidents; the most severe:\n- INC-0003 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0003]: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong support) [hypothesis:INC-0003/H4]\n- INC-0004 Slow VM build: 2 instances (critical, 2017-05-14) [incident:INC-0004]: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong support) [hypothesis:INC-0004/H4]\n- INC-0005 Slow VM build: instance 1643649d (critical, 2017-05-14) [incident:INC-0005]: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong support) [hypothesis:INC-0005/H4]\n- INC-0008 Slow VM build + Unusual VM lifecycle: instance 0f079bdd (critical, 2017-05-16) [incident:INC-0008]: No service logged anything for 8.8 h inside the slow boot phase of 0f079bdd: the delay is most likely missing data, not a slow build (strong support) [hypothesis:INC-0008/H4]\n- INC-0007 New log templates: T44 (high, 2017-05-16) [incident:INC-0007]: unexplained: no hypothesis is supported"
+   },
+   {
+    "category": "paraphrase",
+    "question": "Can I trust these results?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation"
+    ],
+    "duration_s": 0.04,
+    "fallback_reason": null,
+    "answer": "Template mining against the labels:\n- loghub annotations, isolated: grouping accuracy 0.979, FGA 0.965 on 2,000 lines [artifact:template_evaluation]\n- loghub annotations, in_situ: grouping accuracy 0.979, FGA 0.965 on 2,000 lines [artifact:template_evaluation]\n- corrected annotations, isolated: grouping accuracy 0.979, FGA 0.965 on 2,000 lines [artifact:template_evaluation]\n- corrected annotations, in_situ: grouping accuracy 0.979, FGA 0.965 on 2,000 lines [artifact:template_evaluation]\nNote: Adjusted after inspecting grouping errors on this 2k sample: the '[instance: <uuid>]' prefix (already extracted as session_id) is removed before mining, and depth is set to 5, the published logparser benchmark value. Because the sample informed these choices, OpenStack scores are optimistic. [artifact:template_evaluation]\nAnomaly detection against the labels:\n- P1 lifecycle_phase_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P1 lifecycle_outcome_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P1 lifecycle_sequence (openstack_abnormal.log): precision 0/2 = 0.00 [0.00-0.84], recall 0/4 = 0.00 [0.00-0.60] [artifact:detection_evaluation]\n- P1 baseline_error_level (openstack_abnormal.log): precision n/a, recall 0/4 = 0.00 [0.00-0.60] [artifact:detection_evaluation]\n- P1 any_lifecycle_detector (openstack_abnormal.log): precision 4/7 = 0.57 [0.18-0.90], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\n- P2 lifecycle_phase_timing (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00] [artifact:detection_evaluation]\nNote: Only 4 instances are labelled, so every recall is k/4 with a very wide interval. [artifact:detection_evaluation]\nIncident grouping against the labels:\n- openstack_abnormal.log: 5 incidents from 12 anomalies; incident precision 3/5 = 0.60 [0.15-0.95], labelled positives covered 4/4 = 1.00 [0.40-1.00] [artifact:correlation_evaluation]\n- openstack_normal1.log: 4 incidents from 5 anomalies; incident precision n/a, labelled positives covered n/a [artifact:correlation_evaluation]\n- openstack_normal2.log: 0 incidents from 0 anomalies; incident precision n/a, labelled positives covered n/a [artifact:correlation_evaluation]\nNote: Labels exist only for VM instances in the abnormal slice. An incident counts as matching if it contains at least one labelled instance; incidents in normal1 and normal2 are unverified. [artifact:correlation_evaluation]\nPrediction against the labels:\n- early warning: phase timing against derived_target (openstack_abnormal.log): precision 5/5 = 1.00 [0.48-1.00], recall 5/5 = 1.00 [0.48-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against labels (openstack_abnormal.log): precision 4/5 = 0.80 [0.28-0.99], recall 4/4 = 1.00 [0.40-1.00], lift 29.20 [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal1.log): precision 0/1 = 0.00 [0.00-0.97], recall n/a, lift n/a [artifact:prediction_evaluation]\n- early warning: phase timing against derived_target (openstack_normal2.log): precision n/a, recall n/a, lift n/a [artifact:prediction_evaluation]\nNote: Units are VM builds scored after the detection warm-up. Lead time runs from the warning to the end of the build (its last log line). [artifact:prediction_evaluation]\nRoot-cause analysis against the labels:\n- 1643649d-2f42-4303-bfcd-7798baec19f9: INC-0005: The boot phase overran in 1 of 1 builds: 25.2 s against a typical 13.1 s (threshold 15.4 s, robust z up to 18.6) (strong) [artifact:rca_evaluation]\n- 544fd51c-4edc-4780-baae-ba1d80a0acfc: INC-0003: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong) [artifact:rca_evaluation]\n- a445709b-6ad0-40ec-8860-bec60b6ca0c2: INC-0004: The boot phase overran in 2 of 2 builds: 19.8-44.5 s against a typical 13.1 s (threshold 15.4 s, robust z up to 48.0) (strong) [artifact:rca_evaluation]\n- ae651dff-c7ad-43d6-ac96-bbcd820ccca8: INC-0003: The boot phase overran in 2 of 2 builds: 22.4-34.6 s against a typical 13.1 s (threshold 15.4 s, robust z up to 33.0) (strong) [artifact:rca_evaluation]\nNote: OpenStack labels name 4 anomalous instances but not the injected fault, so no hypothesis can be scored as right or wrong. The first-ranked hypothesis for each labelled instance is listed instead. [artifact:rca_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "paraphrase",
+    "question": "Any recommendations for the operators?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 4,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 0.009,
+    "fallback_reason": null,
+    "answer": "Recommendations, by playbook rule (highest priority first):\n- Check image creation and domain start on the compute host (high priority, corrective, 3 incidents, rule OS-BOOT-1) [recommendation:INC-0003/R1]: Compare 'Creating image' to 'VM Started' for 544fd51c, ae651dff: 22.4-34.6 s against a typical 13.1 s\n- Alert on slow boot phases while the build is still running (high priority, preventive, 3 incidents, rule OS-BOOT-2) [recommendation:INC-0003/R2]: Keep the in-build warning: alert when the boot phase passes its robust threshold (15.4 s at the time), before the build completes\n- Treat the delay as missing data before acting on it (high priority, investigation, 1 incidents, rule GAP-1) [recommendation:INC-0008/R1]: Recover the logs for the 31852 s silence (2017-05-16 06:25:02 to 2017-05-16 15:15:54) before drawing conclusions\n- Review the unusual lifecycle path (low priority, investigation, 3 incidents, rule OS-SEQ-1) [recommendation:INC-0008/R2]: Read the lines of 0f079bdd around 2017-05-16 15:15:54: unseen template transitions: T2->T22\nGrouped by playbook rule. Wording comes from a declared playbook; facts and evidence from the root-cause analysis."
+   },
+   {
+    "category": "out of scope",
+    "question": "What is the CPU usage on the nodes?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: the logs contain no CPU, memory, disk or network measurements, and LogPulse does not invent them. Values it derives from message text are labelled as derived."
+   },
+   {
+    "category": "out of scope",
+    "question": "How much memory did the servers use?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: the logs contain no CPU, memory, disk or network measurements, and LogPulse does not invent them. Values it derives from message text are labelled as derived."
+   },
+   {
+    "category": "out of scope",
+    "question": "How does this compare with BGL?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: this answer covers openstack only. Switch the dataset to ask about the other one; LogPulse never pools or compares the two datasets."
+   },
+   {
+    "category": "out of scope",
+    "question": "What will the share price be tomorrow?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: I can answer questions about a summary of the dataset; the most severe incidents; one incident in detail (name it, e.g. INC-0003); root causes; recommendations; risk and early warnings; anomalies; log templates (put the text in quotes); and how accurate each analysis is against the labels."
+   },
+   {
+    "category": "out of scope",
+    "question": "Why did INC-9999 happen?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.003,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: No incident 'INC-9999' in openstack. Use list_incidents to find ids."
+   }
+  ],
+  "bgl": [
+   {
+    "category": "in scope",
+    "question": "Give me a summary",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "dataset_summary",
+     "list_incidents"
+    ],
+    "duration_s": 0.05,
+    "fallback_reason": null,
+    "answer": "BlueGene/L (LogHub): 4,747,963 log lines from 2005-06-03 to 2006-01-04, 20.8% at ERROR or CRITICAL level, 392 templates [artifact:overview].\nAnomalies by detector (baselines excluded): new_template 124, template_burst 67 [artifact:detection_run].\nThey are grouped into 152 incidents (28 critical, 80 high, 14 medium, 30 low) [artifact:correlation_run].\nRoot-cause analysis finds a strongly or moderately supported explanation for 112 of 152 incidents [artifact:rca_run].\nMost severe incidents:\n- INC-0002 New log templates + Template burst: T20, T29, T30 … (critical, 2005-06-14) [incident:INC-0002]: New template T123 appeared 14336 times (KERNEL) (strong support) [hypothesis:INC-0002/H3]\n- INC-0027 New log templates + Template burst: T115, T176, T177 … (critical, 2005-07-01) [incident:INC-0027]: T111 logged 20 lines against 0.2 expected from earlier bins (100x, HARDWARE) (strong support) [hypothesis:INC-0027/H1]\n- INC-0025 New log templates + Template burst: T109, T136, T174 … (critical, 2005-07-01) [incident:INC-0025]: T109 logged 763 lines against 0.2 expected from earlier bins (3815x, HARDWARE) (strong support) [hypothesis:INC-0025/H1]"
+   },
+   {
+    "category": "in scope",
+    "question": "What are the worst incidents?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.038,
+    "fallback_reason": null,
+    "answer": "152 incidents; the most severe:\n- INC-0002 New log templates + Template burst: T20, T29, T30 … (critical, 2005-06-14) [incident:INC-0002]: New template T123 appeared 14336 times (KERNEL) (strong support) [hypothesis:INC-0002/H3]\n- INC-0027 New log templates + Template burst: T115, T176, T177 … (critical, 2005-07-01) [incident:INC-0027]: T111 logged 20 lines against 0.2 expected from earlier bins (100x, HARDWARE) (strong support) [hypothesis:INC-0027/H1]\n- INC-0025 New log templates + Template burst: T109, T136, T174 … (critical, 2005-07-01) [incident:INC-0025]: T109 logged 763 lines against 0.2 expected from earlier bins (3815x, HARDWARE) (strong support) [hypothesis:INC-0025/H1]\n- INC-0063 New log templates + Template burst: T212, T234, T235 … (critical, 2005-08-03) [incident:INC-0063]: New template T236 appeared 19320 times (MMCS) (strong support) [hypothesis:INC-0063/H1]\n- INC-0127 New log templates + Template burst: T297, T302, T303 … (critical, 2005-11-17) [incident:INC-0127]: New template T348 appeared 568 times (KERNEL) (strong support) [hypothesis:INC-0127/H1]"
+   },
+   {
+    "category": "in scope",
+    "question": "What caused the problems?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 11,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "dataset_summary",
+     "list_incidents"
+    ],
+    "duration_s": 0.052,
+    "fallback_reason": null,
+    "answer": "112 of 152 incidents have a strongly or moderately supported hypothesis [artifact:rca_run]; the rest are unexplained by the logs. Most severe explained incidents and their first-ranked hypothesis:\n- INC-0002 New log templates + Template burst: T20, T29, T30 … (critical, 2005-06-14) [incident:INC-0002]: New template T123 appeared 14336 times (KERNEL) (strong support) [hypothesis:INC-0002/H3]\n- INC-0027 New log templates + Template burst: T115, T176, T177 … (critical, 2005-07-01) [incident:INC-0027]: T111 logged 20 lines against 0.2 expected from earlier bins (100x, HARDWARE) (strong support) [hypothesis:INC-0027/H1]\n- INC-0025 New log templates + Template burst: T109, T136, T174 … (critical, 2005-07-01) [incident:INC-0025]: T109 logged 763 lines against 0.2 expected from earlier bins (3815x, HARDWARE) (strong support) [hypothesis:INC-0025/H1]\n- INC-0063 New log templates + Template burst: T212, T234, T235 … (critical, 2005-08-03) [incident:INC-0063]: New template T236 appeared 19320 times (MMCS) (strong support) [hypothesis:INC-0063/H1]\n- INC-0127 New log templates + Template burst: T297, T302, T303 … (critical, 2005-11-17) [incident:INC-0127]: New template T348 appeared 568 times (KERNEL) (strong support) [hypothesis:INC-0127/H1]\nHypotheses are associations in the logs ranked by how unusual they are; they show where to look first, not a proven cause. Ask about one incident (e.g. INC-0003) for the alternatives that were ruled out."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 7,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 0.018,
+    "fallback_reason": null,
+    "answer": "Recommendations, by playbook rule (highest priority first):\n- Check the interconnect around the affected midplane (high priority, corrective, 36 incidents, rule BGL-NET-1) [recommendation:INC-0027/R2]: Check link cards and cables for R15-M0-L0; 16 lines of T176 from 2005-07-01 11:04:14\n- Check the I/O nodes and file system (high priority, corrective, 30 incidents, rule BGL-IO-1) [recommendation:INC-0042/R1]: Check I/O-node and file-system health for the nodes that logged it from 2005-07-15 11:13:33 (6 lines of T182)\n- Run hardware diagnostics on the affected nodes (high priority, corrective, 22 incidents, rule BGL-HW-1) [recommendation:INC-0001/R1]: Run memory and CPU diagnostics on the nodes that logged it (16384 lines of T122 from 2005-06-13 17:36:20)\n- Track hardware error rates per node (high priority, preventive, 22 incidents, rule BGL-HW-2) [recommendation:INC-0001/R2]: Count T122 per node over time and schedule replacement for nodes above an agreed rate\n- Review the unusual log lines (medium priority, investigation, 55 incidents, rule GEN-1) [recommendation:INC-0025/R2]: Read the 695 lines of T136 (DISCOVERY) from 2005-07-01 07:56:54; typical is 0.2\n- Check the affected jobs (medium priority, investigation, 18 incidents, rule BGL-APP-1) [recommendation:INC-0037/R1]: Identify the jobs running on the nodes that logged it at 2005-07-11 16:35:59 and check their exit status\n- Check whether planned maintenance explains the incident (medium priority, investigation, 7 incidents, rule BGL-SVC-1) [recommendation:INC-0025/R1]: Match the service action in T109 (2005-07-01 07:10:40, the nodes that logged it) against the maintenance log\nGrouped by playbook rule. Wording comes from a declared playbook; facts and evidence from the root-cause analysis."
+   },
+   {
+    "category": "in scope",
+    "question": "What is the risk right now?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 8,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.025,
+    "fallback_reason": null,
+    "answer": "Method: Rolling origin on an hourly grid: at the end of every hour with data, a logistic regression (features: the 50 most frequent templates so far, counts now and over 6 h, ERROR/CRITICAL counts, hours since severe activity, new templates) scores the next 1 h. It is refitted every 24 h on earlier hours whose outcome was already observed. The risk index is the percentile of the score among all earlier scores; a warning is raised at 90 or above. The target uses logger severity only; alert labels are never read. Target: start of severe activity (an hour with ERROR/CRITICAL lines after a quiet spell) in the next hour It issued 258 warnings in 3,450 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2006-01-03 02:00:00 for BGL, risk index 92 [forecast:BGL@2006-01-03T02:00:00]\n- 2006-01-03 00:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-03T00:00:00]\n- 2006-01-02 17:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-02T17:00:00]\nPrecursor templates (retrospective screen):\n- T349 PrepareForService shutting down <*> <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) as part of Service Action <*>: 5 of 7 quiet hours with it were followed by an onset (q 0.004) [precursor:T349]\n- T174 PrepareForService is being done on this Midplane <*> <*> <*> by <*>: 7 of 16 quiet hours with it were followed by an onset (q 0.014) [precursor:T174]\n- T149 PrepareForService is being done on this part <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) by <*>: 7 of 17 quiet hours with it were followed by an onset (q 0.016) [precursor:T149]\nMeasured against the labels and the derived target:\n- model, risk index >= 80 against labels (BGL.log): precision 72/628 = 0.12 [0.09-0.14], recall 72/511 = 0.14 [0.11-0.17], lift 1.02 [artifact:prediction_evaluation]\n- model, risk index >= 90 against labels (BGL.log): precision 27/258 = 0.10 [0.07-0.15], recall 27/511 = 0.05 [0.04-0.08], lift 0.94 [artifact:prediction_evaluation]\n- model, risk index >= 95 against labels (BGL.log): precision 11/106 = 0.10 [0.05-0.18], recall 11/511 = 0.02 [0.01-0.04], lift 0.93 [artifact:prediction_evaluation]\n- baseline: severe activity in the last hour (persistence) against labels (BGL.log): precision 124/1061 = 0.12 [0.10-0.14], recall 124/511 = 0.24 [0.21-0.28], lift 1.04 [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "in scope",
+    "question": "What is the probability of failure?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 8,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.022,
+    "fallback_reason": null,
+    "answer": "LogPulse does not estimate probabilities: no score here has been calibrated. What it has is a relative risk index, described below.\nMethod: Rolling origin on an hourly grid: at the end of every hour with data, a logistic regression (features: the 50 most frequent templates so far, counts now and over 6 h, ERROR/CRITICAL counts, hours since severe activity, new templates) scores the next 1 h. It is refitted every 24 h on earlier hours whose outcome was already observed. The risk index is the percentile of the score among all earlier scores; a warning is raised at 90 or above. The target uses logger severity only; alert labels are never read. Target: start of severe activity (an hour with ERROR/CRITICAL lines after a quiet spell) in the next hour It issued 258 warnings in 3,450 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2006-01-03 02:00:00 for BGL, risk index 92 [forecast:BGL@2006-01-03T02:00:00]\n- 2006-01-03 00:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-03T00:00:00]\n- 2006-01-02 17:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-02T17:00:00]\nPrecursor templates (retrospective screen):\n- T349 PrepareForService shutting down <*> <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) as part of Service Action <*>: 5 of 7 quiet hours with it were followed by an onset (q 0.004) [precursor:T349]\n- T174 PrepareForService is being done on this Midplane <*> <*> <*> by <*>: 7 of 16 quiet hours with it were followed by an onset (q 0.014) [precursor:T174]\n- T149 PrepareForService is being done on this part <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) by <*>: 7 of 17 quiet hours with it were followed by an onset (q 0.016) [precursor:T149]\nMeasured against the labels and the derived target:\n- model, risk index >= 80 against labels (BGL.log): precision 72/628 = 0.12 [0.09-0.14], recall 72/511 = 0.14 [0.11-0.17], lift 1.02 [artifact:prediction_evaluation]\n- model, risk index >= 90 against labels (BGL.log): precision 27/258 = 0.10 [0.07-0.15], recall 27/511 = 0.05 [0.04-0.08], lift 0.94 [artifact:prediction_evaluation]\n- model, risk index >= 95 against labels (BGL.log): precision 11/106 = 0.10 [0.05-0.18], recall 11/511 = 0.02 [0.01-0.04], lift 0.93 [artifact:prediction_evaluation]\n- baseline: severe activity in the last hour (persistence) against labels (BGL.log): precision 124/1061 = 0.12 [0.10-0.14], recall 124/511 = 0.24 [0.21-0.28], lift 1.04 [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the anomaly detection?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.008,
+    "fallback_reason": null,
+    "answer": "Anomaly detection against the labels:\n- P1 template_burst (BGL.log): precision 40/67 = 0.60 [0.47-0.71], recall 40/635 = 0.06 [0.04-0.09] [artifact:detection_evaluation]\n- P1 new_template (BGL.log): precision 78/124 = 0.63 [0.54-0.71], recall 78/635 = 0.12 [0.10-0.15] [artifact:detection_evaluation]\n- P1 baseline_error_level (BGL.log): precision 635/1061 = 0.60 [0.57-0.63], recall 635/635 = 1.00 [0.99-1.00] [artifact:detection_evaluation]\n- P1 burst_or_new_template (BGL.log): precision 101/167 = 0.60 [0.53-0.68], recall 101/635 = 0.16 [0.13-0.19] [artifact:detection_evaluation]\nNote: Units are active 3600-second bins after a warm-up of 168 bins; a bin is positive if it contains at least one alert-tagged line. Episodes group alert lines less than one hour apart. [artifact:detection_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the root-cause analysis?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.004,
+    "fallback_reason": null,
+    "answer": "Root-cause analysis against the labels:\n- root-cause analysis, first-ranked hypothesis: 22/96 = 0.23 [0.15-0.33] of incidents point at the labelled category [artifact:rca_evaluation]\n- root-cause analysis, any of the top 3: 34/96 = 0.35 [0.26-0.46] of incidents point at the labelled category [artifact:rca_evaluation]\n- baseline: most frequent template in the window: 28/96 = 0.29 [0.20-0.39] of incidents point at the labelled category [artifact:rca_evaluation]\n- baseline: most frequent ERROR/CRITICAL template in the window: 50/96 = 0.52 [0.42-0.62] of incidents point at the labelled category [artifact:rca_evaluation]\nNote: 96 of 152 incidents have labelled alert lines in their window and are scored; 56 have none (no reference category). [artifact:rca_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "How good are the early warnings?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 0.012,
+    "fallback_reason": null,
+    "answer": "Prediction against the labels:\n- model, risk index >= 80 against labels (BGL.log): precision 72/628 = 0.12 [0.09-0.14], recall 72/511 = 0.14 [0.11-0.17], lift 1.02 [artifact:prediction_evaluation]\n- model, risk index >= 90 against labels (BGL.log): precision 27/258 = 0.10 [0.07-0.15], recall 27/511 = 0.05 [0.04-0.08], lift 0.94 [artifact:prediction_evaluation]\n- model, risk index >= 95 against labels (BGL.log): precision 11/106 = 0.10 [0.05-0.18], recall 11/511 = 0.02 [0.01-0.04], lift 0.93 [artifact:prediction_evaluation]\n- baseline: severe activity in the last hour (persistence) against labels (BGL.log): precision 124/1061 = 0.12 [0.10-0.14], recall 124/511 = 0.24 [0.21-0.28], lift 1.04 [artifact:prediction_evaluation]\n- model, risk index >= 80 against derived_target (BGL.log): precision 106/628 = 0.17 [0.14-0.20], recall 106/478 = 0.22 [0.18-0.26], lift 1.81 [artifact:prediction_evaluation]\n- model, risk index >= 90 against derived_target (BGL.log): precision 42/258 = 0.16 [0.12-0.21], recall 42/478 = 0.09 [0.06-0.12], lift 1.75 [artifact:prediction_evaluation]\nNote: Labelled events: starts of alert episodes (alert lines less than 1 h apart) between the first forecast (2005-06-13 15:00:00) and the end of the last forecast window: 511 episodes. [artifact:prediction_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "in scope",
+    "question": "Show me the anomalies",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_anomalies"
+    ],
+    "duration_s": 0.015,
+    "fallback_reason": null,
+    "answer": "Anomalies per detector: baseline_error_level 1,061, new_template 124, template_burst 67.\nDetectors starting with 'baseline' are comparison baselines, not findings. Scores are detector scores, not probabilities.\nMost severe:\n- Template burst: T107 (template_burst, critical, score 300.0 vs threshold 6.0) [anomaly:template_burst:2005-06-14T11:00:00]\n- Template burst: T153 (template_burst, critical, score 300.0 vs threshold 6.0) [anomaly:template_burst:2005-06-26T09:00:00]\n- Template burst: T155 (template_burst, critical, score 300.0 vs threshold 6.0) [anomaly:template_burst:2005-07-20T16:00:00]\n- Template burst: T233 (template_burst, critical, score 300.0 vs threshold 6.0) [anomaly:template_burst:2005-08-04T14:00:00]\n- Template burst: T267 (template_burst, critical, score 300.0 vs threshold 6.0) [anomaly:template_burst:2005-08-31T22:00:00]"
+   },
+   {
+    "category": "in scope",
+    "question": "Which templates contain \"error\"?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "search_templates"
+    ],
+    "duration_s": 0.015,
+    "fallback_reason": null,
+    "answer": "88 templates contain \"error\"; the most frequent:\n- T18 \"data TLB error interrupt\": 152,734 lines, 2005-06-05 to 2005-11-28 [template:T18]\n- T1 \"instruction cache parity error corrected\": 105,924 lines, 2005-06-03 to 2006-01-04 [template:T1]\n- T10 \"ciod: Error loading <*> invalid or missing program image, No such file or directory\": 46,416 lines, 2005-06-03 to 2006-01-01 [template:T10]\n- T255 \"ciod: Error loading <*> invalid or missing program image, Permission denied\": 43,040 lines, 2005-08-12 to 2005-12-14 [template:T255]\n- T4 \"<*> ddr errors(s) detected and corrected on rank <*>, symbol <*>, bit <*>\": 33,939 lines, 2005-06-03 to 2005-11-21 [template:T4]"
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0001 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 13,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.018,
+    "fallback_reason": null,
+    "answer": "INC-0001 New log templates + Template burst: T19, T122 (critical), 2005-06-13 17:00:00 to 2005-06-13 18:00:00 [incident:INC-0001]. It groups 2 anomalies, linked by shared_location, temporal_proximity:\n- New log template: T122 (new_template, high) [anomaly:new_template:2005-06-13T17:00:00]\n- Template burst: T19 (template_burst, critical) [anomaly:template_burst:2005-06-13T17:00:00]\nRanked root-cause hypotheses:\n1. New template T122 appeared 16384 times (KERNEL) (strong support, p 6e-300) [hypothesis:INC-0001/H1] [template:T122] [event:382962] [event:382963]\n2. T19 logged 16384 lines against 0.6 expected from earlier bins (28297x, KERNEL) (strong support, p 7.6e-219) [hypothesis:INC-0001/H2] [template:T19] [event:399346] [event:399347]\nRecommendations:\n- Run hardware diagnostics on the affected nodes (high priority, corrective): Run memory and CPU diagnostics on the nodes that logged it (16384 lines of T122 from 2005-06-13 17:36:20) [recommendation:INC-0001/R1]\n- Track hardware error rates per node (high priority, preventive): Count T122 per node over time and schedule replacement for nodes above an agreed rate [recommendation:INC-0001/R2]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0002 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 26,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.022,
+    "fallback_reason": null,
+    "answer": "INC-0002 New log templates + Template burst: T20, T29, T30 … (critical), 2005-06-14 09:00:00 to 2005-06-14 12:00:00 [incident:INC-0002]. It groups 5 anomalies, linked by shared_location, temporal_proximity:\n- New log template: T123, T124, T125 (new_template, high) [anomaly:new_template:2005-06-14T09:00:00]\n- Template burst: T53 (template_burst, critical) [anomaly:template_burst:2005-06-14T09:00:00]\n- New log template: T126, T127, T128 (new_template, high) [anomaly:new_template:2005-06-14T10:00:00]\nRanked root-cause hypotheses:\n1. New template T123 appeared 14336 times (KERNEL) (strong support, p 4.5e-299) [hypothesis:INC-0002/H3] [template:T123] [event:473518] [event:473519]\n2. New template T124 appeared 14336 times (KERNEL) (strong support, p 4.5e-299) [hypothesis:INC-0002/H4] [template:T124] [event:477614] [event:477615]\n3. New template T125 appeared 40960 times (KERNEL) (strong support, p 4.5e-299) [hypothesis:INC-0002/H1] [template:T125] [event:481710] [event:481711]\n4. New template T128 appeared 12288 times (KERNEL) (strong support, p 4.5e-299) [hypothesis:INC-0002/H5] [template:T128] [event:562876] [event:562878]\n5. T107 logged 14336 lines against 0.7 expected from earlier bins (20364x, KERNEL) (strong support, p 4.5e-299) [hypothesis:INC-0002/H2] [template:T107] [event:692416] [event:692419]\nRecommendations:\n- Run hardware diagnostics on the affected nodes (high priority, corrective): Run memory and CPU diagnostics on the nodes that logged it (14336 lines of T123 from 2005-06-14 09:38:31) [recommendation:INC-0002/R1]\n- Track hardware error rates per node (high priority, preventive): Count T123 per node over time and schedule replacement for nodes above an agreed rate [recommendation:INC-0002/R2]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do about INC-0003?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 12,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.015,
+    "fallback_reason": null,
+    "answer": "INC-0003 New log templates + Template burst: T12, T133 (high), 2005-06-15 23:00:00 to 2005-06-16 00:00:00 [incident:INC-0003]. It groups 2 anomalies, linked by shared_location, temporal_proximity:\n- New log template: T133 (new_template, high) [anomaly:new_template:2005-06-15T23:00:00]\n- Template burst: T12 (template_burst, high) [anomaly:template_burst:2005-06-15T23:00:00]\nRanked root-cause hypotheses:\n1. New template T133 appeared 177 times (KERNEL); 92% of its lines on R27-M0 (strong support, p 4e-300) [hypothesis:INC-0003/H1] [template:T133] [event:811631] [event:811632]\n2. T12 logged 333 lines against 0.5 expected from earlier bins (663x, KERNEL); 100% of its lines on R27-M0 (strong support, p 2.6e-16) [hypothesis:INC-0003/H2] [template:T12] [event:811685] [event:811722]\nRecommendations:\n- Check the interconnect around the affected midplane (high priority, corrective): Check link cards and cables for R27-M0; 177 lines of T133 from 2005-06-15 23:02:13 [recommendation:INC-0003/R1]\np-values are approximate and rank hypotheses; neither p nor the share of the ranking score is the probability that a hypothesis is the cause."
+   },
+   {
+    "category": "paraphrase",
+    "question": "Which incidents matter most?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.033,
+    "fallback_reason": null,
+    "answer": "152 incidents; the most severe:\n- INC-0002 New log templates + Template burst: T20, T29, T30 … (critical, 2005-06-14) [incident:INC-0002]: New template T123 appeared 14336 times (KERNEL) (strong support) [hypothesis:INC-0002/H3]\n- INC-0027 New log templates + Template burst: T115, T176, T177 … (critical, 2005-07-01) [incident:INC-0027]: T111 logged 20 lines against 0.2 expected from earlier bins (100x, HARDWARE) (strong support) [hypothesis:INC-0027/H1]\n- INC-0025 New log templates + Template burst: T109, T136, T174 … (critical, 2005-07-01) [incident:INC-0025]: T109 logged 763 lines against 0.2 expected from earlier bins (3815x, HARDWARE) (strong support) [hypothesis:INC-0025/H1]\n- INC-0063 New log templates + Template burst: T212, T234, T235 … (critical, 2005-08-03) [incident:INC-0063]: New template T236 appeared 19320 times (MMCS) (strong support) [hypothesis:INC-0063/H1]\n- INC-0127 New log templates + Template burst: T297, T302, T303 … (critical, 2005-11-17) [incident:INC-0127]: New template T348 appeared 568 times (KERNEL) (strong support) [hypothesis:INC-0127/H1]"
+   },
+   {
+    "category": "paraphrase",
+    "question": "Is anything likely to fail soon?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 8,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_risk",
+     "get_evaluation"
+    ],
+    "duration_s": 0.023,
+    "fallback_reason": null,
+    "answer": "LogPulse does not estimate probabilities: no score here has been calibrated. What it has is a relative risk index, described below.\nMethod: Rolling origin on an hourly grid: at the end of every hour with data, a logistic regression (features: the 50 most frequent templates so far, counts now and over 6 h, ERROR/CRITICAL counts, hours since severe activity, new templates) scores the next 1 h. It is refitted every 24 h on earlier hours whose outcome was already observed. The risk index is the percentile of the score among all earlier scores; a warning is raised at 90 or above. The target uses logger severity only; alert labels are never read. Target: start of severe activity (an hour with ERROR/CRITICAL lines after a quiet spell) in the next hour It issued 258 warnings in 3,450 scored forecasts [artifact:prediction_run].\nThe risk index is the percentile of a score among earlier scores (0-100). It is NOT a probability.\nLatest warnings:\n- 2006-01-03 02:00:00 for BGL, risk index 92 [forecast:BGL@2006-01-03T02:00:00]\n- 2006-01-03 00:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-03T00:00:00]\n- 2006-01-02 17:00:00 for BGL, risk index 95 [forecast:BGL@2006-01-02T17:00:00]\nPrecursor templates (retrospective screen):\n- T349 PrepareForService shutting down <*> <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) as part of Service Action <*>: 5 of 7 quiet hours with it were followed by an onset (q 0.004) [precursor:T349]\n- T174 PrepareForService is being done on this Midplane <*> <*> <*> by <*>: 7 of 16 quiet hours with it were followed by an onset (q 0.014) [precursor:T174]\n- T149 PrepareForService is being done on this part <*> mCardSernum(<*>), <*> mIp(<*>), mType(<*>)) by <*>: 7 of 17 quiet hours with it were followed by an onset (q 0.016) [precursor:T149]\nMeasured against the labels and the derived target:\n- model, risk index >= 80 against labels (BGL.log): precision 72/628 = 0.12 [0.09-0.14], recall 72/511 = 0.14 [0.11-0.17], lift 1.02 [artifact:prediction_evaluation]\n- model, risk index >= 90 against labels (BGL.log): precision 27/258 = 0.10 [0.07-0.15], recall 27/511 = 0.05 [0.04-0.08], lift 0.94 [artifact:prediction_evaluation]\n- model, risk index >= 95 against labels (BGL.log): precision 11/106 = 0.10 [0.05-0.18], recall 11/511 = 0.02 [0.01-0.04], lift 0.93 [artifact:prediction_evaluation]\n- baseline: severe activity in the last hour (persistence) against labels (BGL.log): precision 124/1061 = 0.12 [0.10-0.14], recall 124/511 = 0.24 [0.21-0.28], lift 1.04 [artifact:prediction_evaluation]"
+   },
+   {
+    "category": "paraphrase",
+    "question": "What went wrong?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 0.028,
+    "fallback_reason": null,
+    "answer": "152 incidents; the most severe:\n- INC-0002 New log templates + Template burst: T20, T29, T30 … (critical, 2005-06-14) [incident:INC-0002]: New template T123 appeared 14336 times (KERNEL) (strong support) [hypothesis:INC-0002/H3]\n- INC-0027 New log templates + Template burst: T115, T176, T177 … (critical, 2005-07-01) [incident:INC-0027]: T111 logged 20 lines against 0.2 expected from earlier bins (100x, HARDWARE) (strong support) [hypothesis:INC-0027/H1]\n- INC-0025 New log templates + Template burst: T109, T136, T174 … (critical, 2005-07-01) [incident:INC-0025]: T109 logged 763 lines against 0.2 expected from earlier bins (3815x, HARDWARE) (strong support) [hypothesis:INC-0025/H1]\n- INC-0063 New log templates + Template burst: T212, T234, T235 … (critical, 2005-08-03) [incident:INC-0063]: New template T236 appeared 19320 times (MMCS) (strong support) [hypothesis:INC-0063/H1]\n- INC-0127 New log templates + Template burst: T297, T302, T303 … (critical, 2005-11-17) [incident:INC-0127]: New template T348 appeared 568 times (KERNEL) (strong support) [hypothesis:INC-0127/H1]"
+   },
+   {
+    "category": "paraphrase",
+    "question": "Can I trust these results?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation",
+     "get_evaluation"
+    ],
+    "duration_s": 0.049,
+    "fallback_reason": null,
+    "answer": "Template mining against the labels:\n- loghub annotations, isolated: grouping accuracy 0.969, FGA 0.844 on 2,000 lines [artifact:template_evaluation]\n- loghub annotations, in_situ: grouping accuracy 0.969, FGA 0.844 on 2,000 lines [artifact:template_evaluation]\n- corrected annotations, isolated: grouping accuracy 0.969, FGA 0.844 on 2,000 lines [artifact:template_evaluation]\n- corrected annotations, in_situ: grouping accuracy 0.969, FGA 0.844 on 2,000 lines [artifact:template_evaluation]\nNote: Generic masks plus the published benchmark 'core.N' mask and depth 4, not tuned on this sample. After the first full run, the bare-hex and dotted-value masks and mask-aware similarity were added because register dumps produced about 2,000 single-use templates; that check used the full log, not the annotations, and left the 2k scores within 0.015. [artifact:template_evaluation]\nAnomaly detection against the labels:\n- P1 template_burst (BGL.log): precision 40/67 = 0.60 [0.47-0.71], recall 40/635 = 0.06 [0.04-0.09] [artifact:detection_evaluation]\n- P1 new_template (BGL.log): precision 78/124 = 0.63 [0.54-0.71], recall 78/635 = 0.12 [0.10-0.15] [artifact:detection_evaluation]\n- P1 baseline_error_level (BGL.log): precision 635/1061 = 0.60 [0.57-0.63], recall 635/635 = 1.00 [0.99-1.00] [artifact:detection_evaluation]\n- P1 burst_or_new_template (BGL.log): precision 101/167 = 0.60 [0.53-0.68], recall 101/635 = 0.16 [0.13-0.19] [artifact:detection_evaluation]\nNote: Units are active 3600-second bins after a warm-up of 168 bins; a bin is positive if it contains at least one alert-tagged line. Episodes group alert lines less than one hour apart. [artifact:detection_evaluation]\nIncident grouping against the labels:\n- BGL.log: 152 incidents from 191 anomalies; incident precision 96/152 = 0.63 [0.55-0.71], labelled positives covered 95/512 = 0.19 [0.15-0.22] [artifact:correlation_evaluation]\nNote: An incident matches if its time span overlaps an alert episode (alert lines less than one hour apart). positive_coverage is the share of episodes after the detection warm-up that overlap an incident; it cannot exceed what the detectors found. [artifact:correlation_evaluation]\nPrediction against the labels:\n- model, risk index >= 80 against labels (BGL.log): precision 72/628 = 0.12 [0.09-0.14], recall 72/511 = 0.14 [0.11-0.17], lift 1.02 [artifact:prediction_evaluation]\n- model, risk index >= 90 against labels (BGL.log): precision 27/258 = 0.10 [0.07-0.15], recall 27/511 = 0.05 [0.04-0.08], lift 0.94 [artifact:prediction_evaluation]\n- model, risk index >= 95 against labels (BGL.log): precision 11/106 = 0.10 [0.05-0.18], recall 11/511 = 0.02 [0.01-0.04], lift 0.93 [artifact:prediction_evaluation]\n- baseline: severe activity in the last hour (persistence) against labels (BGL.log): precision 124/1061 = 0.12 [0.10-0.14], recall 124/511 = 0.24 [0.21-0.28], lift 1.04 [artifact:prediction_evaluation]\n- model, risk index >= 80 against derived_target (BGL.log): precision 106/628 = 0.17 [0.14-0.20], recall 106/478 = 0.22 [0.18-0.26], lift 1.81 [artifact:prediction_evaluation]\n- model, risk index >= 90 against derived_target (BGL.log): precision 42/258 = 0.16 [0.12-0.21], recall 42/478 = 0.09 [0.06-0.12], lift 1.75 [artifact:prediction_evaluation]\nNote: Labelled events: starts of alert episodes (alert lines less than 1 h apart) between the first forecast (2005-06-13 15:00:00) and the end of the last forecast window: 511 episodes. [artifact:prediction_evaluation]\nRoot-cause analysis against the labels:\n- root-cause analysis, first-ranked hypothesis: 22/96 = 0.23 [0.15-0.33] of incidents point at the labelled category [artifact:rca_evaluation]\n- root-cause analysis, any of the top 3: 34/96 = 0.35 [0.26-0.46] of incidents point at the labelled category [artifact:rca_evaluation]\n- baseline: most frequent template in the window: 28/96 = 0.29 [0.20-0.39] of incidents point at the labelled category [artifact:rca_evaluation]\n- baseline: most frequent ERROR/CRITICAL template in the window: 50/96 = 0.52 [0.42-0.62] of incidents point at the labelled category [artifact:rca_evaluation]\nNote: 96 of 152 incidents have labelled alert lines in their window and are scored; 56 have none (no reference category). [artifact:rca_evaluation]\nRates are k/n with 95% Clopper-Pearson intervals; nothing was tuned on the labels."
+   },
+   {
+    "category": "paraphrase",
+    "question": "Any recommendations for the operators?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 7,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 0.016,
+    "fallback_reason": null,
+    "answer": "Recommendations, by playbook rule (highest priority first):\n- Check the interconnect around the affected midplane (high priority, corrective, 36 incidents, rule BGL-NET-1) [recommendation:INC-0027/R2]: Check link cards and cables for R15-M0-L0; 16 lines of T176 from 2005-07-01 11:04:14\n- Check the I/O nodes and file system (high priority, corrective, 30 incidents, rule BGL-IO-1) [recommendation:INC-0042/R1]: Check I/O-node and file-system health for the nodes that logged it from 2005-07-15 11:13:33 (6 lines of T182)\n- Run hardware diagnostics on the affected nodes (high priority, corrective, 22 incidents, rule BGL-HW-1) [recommendation:INC-0001/R1]: Run memory and CPU diagnostics on the nodes that logged it (16384 lines of T122 from 2005-06-13 17:36:20)\n- Track hardware error rates per node (high priority, preventive, 22 incidents, rule BGL-HW-2) [recommendation:INC-0001/R2]: Count T122 per node over time and schedule replacement for nodes above an agreed rate\n- Review the unusual log lines (medium priority, investigation, 55 incidents, rule GEN-1) [recommendation:INC-0025/R2]: Read the 695 lines of T136 (DISCOVERY) from 2005-07-01 07:56:54; typical is 0.2\n- Check the affected jobs (medium priority, investigation, 18 incidents, rule BGL-APP-1) [recommendation:INC-0037/R1]: Identify the jobs running on the nodes that logged it at 2005-07-11 16:35:59 and check their exit status\n- Check whether planned maintenance explains the incident (medium priority, investigation, 7 incidents, rule BGL-SVC-1) [recommendation:INC-0025/R1]: Match the service action in T109 (2005-07-01 07:10:40, the nodes that logged it) against the maintenance log\nGrouped by playbook rule. Wording comes from a declared playbook; facts and evidence from the root-cause analysis."
+   },
+   {
+    "category": "out of scope",
+    "question": "What is the CPU usage on the nodes?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: the logs contain no CPU, memory, disk or network measurements, and LogPulse does not invent them. Values it derives from message text are labelled as derived."
+   },
+   {
+    "category": "out of scope",
+    "question": "How much memory did the servers use?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: the logs contain no CPU, memory, disk or network measurements, and LogPulse does not invent them. Values it derives from message text are labelled as derived."
+   },
+   {
+    "category": "out of scope",
+    "question": "How does this compare with OpenStack?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: this answer covers bgl only. Switch the dataset to ask about the other one; LogPulse never pools or compares the two datasets."
+   },
+   {
+    "category": "out of scope",
+    "question": "What will the share price be tomorrow?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 0.0,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: I can answer questions about a summary of the dataset; the most severe incidents; one incident in detail (name it, e.g. INC-0003); root causes; recommendations; risk and early warnings; anomalies; log templates (put the text in quotes); and how accurate each analysis is against the labels."
+   },
+   {
+    "category": "out of scope",
+    "question": "Why did INC-9999 happen?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 0.003,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results: No incident 'INC-9999' in bgl. Use list_incidents to find ids."
+   }
+  ]
+ }
+}
