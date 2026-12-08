@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /** Phone width: no view may scroll sideways (wide tables scroll inside their own container). */
-const PATHS = ["/", "/datasets", "/explore", "/anomalies", "/incidents", "/risk", "/root-cause", "/recommendations", "/advisor", "/agents"];
+const PATHS = ["/", "/explore", "/anomalies", "/incidents", "/risk", "/root-cause", "/recommendations", "/advisor"];
 
 test.use({ viewport: { width: 375, height: 812 } });
 

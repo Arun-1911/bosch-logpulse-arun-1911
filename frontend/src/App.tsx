@@ -1,9 +1,7 @@
 import { NavLink, Route, Routes, useLocation } from "react-router";
 import { PulseMark } from "./components/PulseMark";
 import { AdvisorPage } from "./pages/AdvisorPage";
-import { AgentsPage } from "./pages/AgentsPage";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
-import { DatasetsPage } from "./pages/DatasetsPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -21,8 +19,6 @@ const nav = [
   { path: "/root-cause", title: "Root cause" },
   { path: "/recommendations", title: "Actions" },
   { path: "/advisor", title: "AI advisor" },
-  { path: "/agents", title: "Agents" },
-  { path: "/datasets", title: "Datasets" },
 ];
 
 export function App() {
@@ -71,7 +67,6 @@ export function App() {
       <main className="mx-auto max-w-[1440px] px-4 py-8 md:px-8 md:py-10">
         <Routes>
           <Route path="/" element={<OverviewPage />} />
-          <Route path="/datasets" element={<DatasetsPage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/anomalies" element={<AnomaliesPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
@@ -79,7 +74,6 @@ export function App() {
           <Route path="/root-cause" element={<RootCausePage />} />
           <Route path="/recommendations" element={<RecommendationsPage />} />
           <Route path="/advisor" element={<AdvisorPage />} />
-          <Route path="/agents" element={<AgentsPage />} />
           <Route
             path="*"
             element={<PlannedPage title="Page not found" phase="404" description="This page does not exist." />}
