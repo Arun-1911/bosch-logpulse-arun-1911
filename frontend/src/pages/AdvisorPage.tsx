@@ -66,9 +66,11 @@ function Conversation({ datasetId }: { datasetId: string }) {
     <div className="space-y-4" data-testid={`advisor-${datasetId}`}>
       {status.data && (
         <p className="text-xs text-slate-500" data-testid="advisor-status">
-          {status.data.claude_configured
-            ? `Claude advisor available (${status.data.model}); questions use it unless you pick offline.`
-            : "Claude API not configured: answers come from the deterministic offline advisor, which handles a fixed set of question types."}{" "}
+          {status.data.default_mode === "claude"
+            ? `Claude advisor available (${status.data.model}); questions use it unless you pick another mode.`
+            : status.data.default_mode === "groq"
+              ? `Groq advisor available (${status.data.groq_model}); questions use it unless you pick another mode.`
+              : "No model API configured: answers come from the deterministic offline advisor, which handles a fixed set of question types."}{" "}
           Each question is answered on its own, for this dataset only.
         </p>
       )}
@@ -131,6 +133,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
               <option value="auto">Auto</option>
               <option value="offline">Offline</option>
               <option value="claude">Claude</option>
+              <option value="groq">Groq</option>
             </select>
             <button
               type="submit"

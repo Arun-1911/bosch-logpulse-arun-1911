@@ -918,15 +918,15 @@ class GroundingCheck(_Model):
 class AdvisorAnswer(_Model):
     dataset_id: str
     question: str
-    mode: Literal["claude", "offline"]
-    model: str | None = Field(description="Claude model id that answered; None offline")
+    mode: Literal["claude", "groq", "offline"]
+    model: str | None = Field(description="model id that answered; None offline")
     answer: str = Field(description="plain text with [kind:ref] citation markers")
     refused: bool = Field(description="True if the stored results cannot answer the question")
     citations: list[Citation] = Field(description="valid citations used in the answer, in order")
     tool_calls: list[ToolCall]
     grounding: GroundingCheck
     fallback_reason: str | None = Field(
-        default=None, description="why the Claude advisor was not used, if it was asked for"
+        default=None, description="why a model-backed advisor was not used, if one was asked for"
     )
     generated_at: datetime
     duration_s: float
@@ -945,8 +945,10 @@ class AdvisorTool(_Model):
 
 class AdvisorStatus(_Model):
     claude_configured: bool = Field(description="credentials for the Claude API were found")
-    model: str
-    default_mode: Literal["claude", "offline"]
+    groq_configured: bool = Field(description="a Groq (OpenAI-compatible) API key was found")
+    model: str = Field(description="Claude model id")
+    groq_model: str
+    default_mode: Literal["claude", "groq", "offline"]
     tools: list[AdvisorTool]
     notes: list[str]
 

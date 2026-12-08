@@ -20,7 +20,7 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 | Expected time to clear | Too few incidents for an estimate (4 of 9) | How long earlier incidents of the same kind lasted: shown per incident, but **no better than ignoring the kind** (mean error 16.3 vs 16.1 min), reported |
 | AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 52/52 on a fixed question set (offline mode) |
 
-**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 269 backend, 50 frontend and 41 browser tests, run by CI on every push.
+**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 273 backend, 51 frontend and 41 browser tests, run by CI on every push.
 
 ## What it does
 - **Data:** verified download of the official LogHub archives (MD5), parsers for OpenStack and BGL that keep every line (207,820 and 4,747,963) and count malformed ones, multi-line tracebacks folded.
@@ -31,7 +31,7 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 - **Prediction:** in-build early warning (OpenStack); rolling-origin hourly forecast and precursor screen (BGL); a risk index that is a percentile, not a probability.
 - **Root cause and recommendations:** hypotheses tested against earlier data, ranked with graded support, ruled-out alternatives shown; a declared 15-rule playbook whose every recommendation cites its evidence.
 - **Agents (LangGraph):** `logpulse agents run <dataset> --evaluate` runs the pipeline as a LangGraph graph. An inspector checks the dataset was ingested, then a supervisor routes it through five analysis agents (template miner, anomaly detector, correlator, forecaster, root-cause analyst) and finally to the evaluator, the only agent that reads labels. A failed agent ends the run. The agents wrap the existing stages unchanged (a test checks that a graph run stores the same incidents and root-cause results as the stage commands); no language model runs in the pipeline. The Agents page shows the graph and the last run.
-- **AI advisor:** eight read-only tools over the stored results; a Claude graph (`claude-opus-5-5`, LangGraph) when credentials exist, a deterministic offline mode otherwise. Every answer is checked (citations must come from a tool, numbers from a tool result); a Claude answer that fails the check is sent back once with the exact problems, and the answer card says when that happened. Claude mode is tested against a mocked API only.
+- **AI advisor:** eight read-only tools over the stored results; a LangGraph advisor graph on Claude (`claude-opus-5-5`) or on Groq's free tier (`openai/gpt-oss-120b`) when credentials exist, a deterministic offline mode otherwise. Every answer is checked (citations must come from a tool, numbers from a tool result); a model answer that fails the check is sent back once with the exact problems, and the answer card says when that happened. Claude and Groq modes are tested against mocked APIs.
 - **Incident timeline and replay** (after Chethan's timeline): every incident's events in order with the time each could have been known live; the dashboard replays it step by step. **Expected time to clear** comes from measured durations of earlier incidents, not hand-written runbook values.
 - **Dashboard:** Overview, Datasets, Explore, Anomalies, Incidents, Prediction & risk, Root cause, Recommendations, AI advisor and Agents, all on live API data, usable at phone width.
 
@@ -109,6 +109,8 @@ backend\.venv\Scripts\logpulse fetch openstack --archive C:\path\to\OpenStack.ta
 Copy `.env.example` to `.env` to override the defaults: data directory, API host and port, download retries, and the advisor (`LOGPULSE_ADVISOR_MODE`, `LOGPULSE_ADVISOR_MODEL`). Never commit `.env`.
 
 **Claude advisor:** sign in with `ant auth login` (the Anthropic CLI stores a profile the SDK reads), or set `ANTHROPIC_API_KEY` in the environment or `.env`. Without either, the advisor runs offline. Each Claude question costs a few API calls.
+
+**Groq advisor (free tier):** set `GROQ_API_KEY` in `.env` (a key from console.groq.com). The advisor then uses `openai/gpt-oss-120b` on Groq through the same tools, rules, grounding check and repair as Claude; `auto` mode prefers Claude when both are configured. Questions and the tool results they read are sent to Groq. Any OpenAI-compatible server works the same way, for example a local Ollama: `LOGPULSE_GROQ_BASE_URL=http://localhost:11434/v1`, `LOGPULSE_GROQ_MODEL=<a tool-capable model>`, `GROQ_API_KEY=ollama`.
 
 ## Running
 ```powershell

@@ -178,9 +178,9 @@ export function AnswerCard({ answer }: { answer: AdvisorAnswer }) {
       <p className="text-sm font-medium text-slate-900">{answer.question}</p>
       <div className="mt-1 mb-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
         <span>
-          {answer.mode === "claude"
-            ? `Claude (${answer.model})`
-            : "Offline advisor"}
+          {answer.mode === "offline"
+            ? "Offline advisor"
+            : `${answer.mode === "claude" ? "Claude" : "Groq"} (${answer.model})`}
         </span>
         <GroundingBadge answer={answer} />
         {answer.revisions > 0 && (

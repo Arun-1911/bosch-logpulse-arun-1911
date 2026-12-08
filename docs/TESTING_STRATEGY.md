@@ -334,6 +334,10 @@ also covers `risk/` and `recovery/`.
 - Real data, `logpulse agents run <id> --evaluate`: OpenStack 14.8 s in all (9 incidents, 4 explained, time to clear for 4 of 9); BGL 4 min 27 s (187 incidents, 178 explained, 336 recommendations, time to clear for 182 of 187). Both reproduce the results of the stage commands. The synthetic Playwright data is now built through the graph.
 - Advisor graph: `claude -> tools -> claude -> ... -> check -> [repair -> claude] -> END`. Mocked-API tests: an answer with an invented citation and number is sent back once with both problems named, and the request history stays append-only; a fixed answer passes with `revisions = 1`; a still-wrong answer is shown flagged after one repair; a grounded answer is not sent back. Offline advisor evaluation rerun: 52/52 as expected and grounded. Claude mode has still not run against the live API (no credentials on this machine).
 
+## Groq advisor mode (measured 2026-12-08, `feature/groq-advisor`)
+- The advisor graph now takes a provider: `ClaudeProvider` (unchanged requests; all Claude tests still pass) or `OpenAICompatProvider` (Groq, `openai/gpt-oss-120b`, plain httpx). Mocked-transport tests: Groq runs tools and answers grounded (bearer key, system message first, 8 function tools, tool results as `role: tool` with the call id, provider extras such as `reasoning` not echoed back); arguments that are not JSON go back as a tool error; a failed answer is repaired once; HTTP 429 and a missing key fall back to offline with the reason; `auto` picks Groq when only Groq is configured.
+- Not yet run against the live Groq API (no key on this machine yet).
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -371,3 +375,4 @@ Or run each part on its own:
 | 2026-12-08 (BGL agents port complete, local) | 248 passed, 0 failed; ruff clean. Offline advisor evaluation rerun: 48/48 as expected and grounded | 95 % of `logpulse` | 45 passed; typecheck clean; Playwright 32 passed (synthetic) and 38 passed on the real data (32 + 6 demo rehearsal, with the new BGL root-cause numbers) | Vite production build OK |
 | 2026-12-08 (time to clear, timeline and replay, local, `feature/chethan-features`) | 256 passed, 2 skipped (raw data not in the worktree), 0 failed; ruff clean. Offline advisor evaluation: 52/52 as expected and grounded | – | 47 passed; typecheck clean; Playwright 33 passed and 6 skipped (synthetic) and 39 passed on the real data (33 + 6 demo rehearsal) | Vite production build OK |
 | 2026-12-08 (LangGraph agents and advisor graph, local, `feature/langgraph-agents`) | 269 passed, 0 failed (real-data tests included); ruff clean. Offline advisor evaluation 52/52 | 96 % of `logpulse` | 50 passed; typecheck clean; Playwright 35 passed and 6 skipped (synthetic) and 41 passed on the real data | Vite production build OK |
+| 2026-12-08 (Groq advisor mode, local, `feature/groq-advisor`) | 273 passed, 0 failed (real-data tests included); ruff clean | 96 % of `logpulse` | 51 passed; typecheck clean | Vite production build OK |

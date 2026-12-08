@@ -402,13 +402,13 @@ def evaluate_rca_cmd(dataset: Annotated[str, typer.Argument(help="dataset id, or
 def ask(
     dataset: Annotated[str, typer.Argument(help="dataset id (one dataset per question)")],
     question: Annotated[str, typer.Argument(help="question in plain language")],
-    mode: Annotated[str, typer.Option(help="auto, claude or offline")] = "auto",
+    mode: Annotated[str, typer.Option(help="auto, claude, groq or offline")] = "auto",
 ) -> None:
     """Ask the advisor a question; the answer cites stored results and shows its grounding check."""
     from logpulse.advisor.service import ask as ask_advisor
 
-    if mode not in ("auto", "claude", "offline"):
-        typer.echo("--mode must be auto, claude or offline", err=True)
+    if mode not in ("auto", "claude", "groq", "offline"):
+        typer.echo("--mode must be auto, claude, groq or offline", err=True)
         raise typer.Exit(2)
     spec = get_spec(dataset)
     settings = get_settings()
@@ -417,7 +417,7 @@ def ask(
     typer.echo(answer.answer)
     typer.echo("")
     g = answer.grounding
-    who = f"Claude ({answer.model})" if answer.model else "offline advisor"
+    who = f"{answer.mode.capitalize()} ({answer.model})" if answer.model else "offline advisor"
     typer.echo(f"-- {who}; tools: {', '.join(c.tool for c in answer.tool_calls) or 'none'}")
     if answer.fallback_reason:
         typer.echo(f"-- {answer.fallback_reason}")

@@ -8,7 +8,7 @@ For each dataset every question is asked once. An answer is scored on what can b
 Correctness of the prose is not scored here; the grounding check tests provenance, not truth.
 
 Usage (from the repository root):
-    backend\\.venv\\Scripts\\python research\\advisor_eval\\run_advisor_eval.py [offline|claude]
+    backend\\.venv\\Scripts\\python research\\advisor_eval\\run_advisor_eval.py [offline|claude|groq]
 Writes research/advisor_eval/results_<mode>.json and prints a markdown summary.
 """
 
@@ -107,13 +107,13 @@ def summary(result: dict) -> str:
                 f"| {sum(r['grounded'] for r in sub)}/{len(sub)} | {cites} "
                 f"| {statistics.median(r['duration_s'] for r in sub):.3f} s |"
             )
-    if result["mode"] == "claude":
+    if result["mode"] != "offline":
         rows = [r for rs in result["datasets"].values() for r in rs]
-        fell_back = sum(r["mode"] != "claude" for r in rows)
+        fell_back = sum(r["mode"] != result["mode"] for r in rows)
         rewritten = sum(r.get("revisions", 0) > 0 for r in rows)
         lines += [
             "",
-            f"Answered by Claude: {len(rows) - fell_back}/{len(rows)} (the rest fell back to offline). "
+            f"Answered by {result['mode']}: {len(rows) - fell_back}/{len(rows)} (the rest fell back to offline). "
             f"Rewritten after failing the grounding check: {rewritten}.",
         ]
     misses = [(ds, r) for ds, rows in result["datasets"].items() for r in rows if not r["as_expected"]]
@@ -132,13 +132,15 @@ def summary(result: dict) -> str:
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "offline"
-    if mode not in ("offline", "claude"):
-        sys.exit("usage: run_advisor_eval.py [offline|claude]")
+    if mode not in ("offline", "claude", "groq"):
+        sys.exit("usage: run_advisor_eval.py [offline|claude|groq]")
     if mode == "claude":
         from logpulse.advisor.service import claude_configured
 
         if not claude_configured(get_settings()):
             sys.exit("No Claude credentials: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) first.")
+    if mode == "groq" and get_settings().groq_api_key is None:
+        sys.exit("No Groq key: set GROQ_API_KEY in .env first.")
     result = run(mode)
     path = Path(__file__).with_name(f"results_{mode}.json")
     path.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
