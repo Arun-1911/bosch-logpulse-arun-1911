@@ -1,7 +1,7 @@
 """Build a small synthetic data directory for the Playwright end-to-end tests.
 
-Both datasets are generated (no download), then every pipeline stage and evaluation runs on them, the
-same as `scripts/setup.ps1` does on the real data. Template annotations are not fetched, so the template
+Both datasets are generated (no download) and ingested, then the agent graph runs every pipeline stage
+and the evaluator on them (`logpulse agents run --evaluate`). Template annotations are not fetched, so the template
 accuracy panel shows its empty state.
 
 Usage (from backend/): python -m tests.e2e_data <data_dir>
@@ -11,13 +11,10 @@ import shutil
 import sys
 from pathlib import Path
 
+from logpulse.agents.graph import run_agents
 from logpulse.config import Settings
-from logpulse.evaluation.correlation import evaluate_correlation
-from logpulse.evaluation.detection import evaluate_detection
-from logpulse.evaluation.prediction import evaluate_prediction
-from logpulse.evaluation.rca import evaluate_rca
-from logpulse.prediction.pipeline import predict_dataset
-from tests.integration.test_rca import add_split_build, run_pipeline
+from logpulse.ingest.pipeline import ingest_dataset
+from tests.integration.test_rca import add_split_build
 from tests.synthetic import write_bgl, write_openstack
 
 
@@ -29,10 +26,10 @@ def build(data_dir: Path) -> Settings:
     add_split_build(settings.raw_dir / "openstack")
     write_bgl(settings.raw_dir / "bgl", burst_hour=400)
     for ds in ("openstack", "bgl"):
-        run_pipeline(settings, ds)
-        predict_dataset(ds, settings)
-        for evaluate in (evaluate_detection, evaluate_correlation, evaluate_prediction, evaluate_rca):
-            evaluate(ds, settings)
+        ingest_dataset(ds, settings)
+        run = run_agents(ds, settings, evaluate=True)
+        if run.status != "ok":
+            raise SystemExit(f"{ds}: agent run failed: {run.steps[-1].summary}")
     return settings
 
 

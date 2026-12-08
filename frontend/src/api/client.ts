@@ -1,5 +1,6 @@
 import type {
   AdvisorAnswer,
+  AgentGraphView,
   AdvisorMode,
   AdvisorStatus,
   AnomalyDetail,
@@ -225,6 +226,8 @@ export const api = {
       `${ds(datasetId)}/recommendations`,
       signal,
     ),
+  agents: (datasetId: string, signal?: AbortSignal) =>
+    getJson<AgentGraphView>(`${ds(datasetId)}/agents`, signal),
   advisorStatus: (signal?: AbortSignal) =>
     getJson<AdvisorStatus>("/advisor/status", signal),
   advisorAsk: (datasetId: string, question: string, mode?: AdvisorMode) =>

@@ -65,6 +65,8 @@ const grounded = {
     "No Claude API credentials (set ANTHROPIC_API_KEY or run `ant auth login`); answered offline",
   generated_at: "2026-12-08T10:00:00Z",
   duration_s: 0.01,
+  revisions: 0,
+  trace: [],
 };
 const flagged = {
   ...grounded,
@@ -81,6 +83,8 @@ const flagged = {
     uncited: false,
   },
   fallback_reason: null,
+  revisions: 1,
+  trace: ["claude", "tools", "claude", "check", "repair", "claude", "check"],
 };
 
 function mockApi(answer: unknown = grounded) {
@@ -167,6 +171,21 @@ describe("AdvisorPage", () => {
     expect(
       within(card).getByText("Claude (claude-opus-5-5)"),
     ).toBeInTheDocument();
+    expect(within(card).getByTestId("revisions")).toHaveTextContent(
+      "rewritten once after failing the check",
+    );
+  });
+
+  it("says nothing about rewriting when the first answer passed", async () => {
+    mockApi(grounded);
+    renderAt("/advisor");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "What are the worst incidents?",
+      }),
+    );
+    const card = await screen.findByTestId("answer");
+    expect(within(card).queryByTestId("revisions")).toBeNull();
   });
 });
 

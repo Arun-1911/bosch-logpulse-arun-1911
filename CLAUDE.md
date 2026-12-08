@@ -27,7 +27,8 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `rca/`: per-incident hypotheses tested against earlier data (`engine.py` pure tests and ranking; `config.py` hashed, reasons in `NOTES`); `categories.py` is the declared BGL message-family table (her Agent 5) behind the first-failure hypothesis
   - `recovery/`: expected time to clear per incident from earlier incidents of the same kind (`estimate.py` pure, past-only; `config.py` hashed). Computed by `rca`, scored by `evaluate-rca` (`evaluation/recovery.py`, against measured durations, no labels)
   - `recommend/`: declared playbook (`playbook.py`, hashed; record wording changes in `REVISIONS`) and evidence-citing recommendations
-  - `advisor/`: read-only tools bound to one dataset (`tools.py`), Claude tool loop (`agent.py`), deterministic offline mode (`offline.py`), grounding check on every answer (`grounding.py`). Never reads `ground_truth`
+  - `agents/`: the pipeline as a LangGraph graph (`graph.py`: inspector, supervisor, analysis agents in `specs.py`, evaluator in `evaluator.py`, the only agents file that may import `logpulse.evaluation`). Agents wrap the stages unchanged; no LLM here
+  - `advisor/`: read-only tools bound to one dataset (`tools.py`), Claude advisor as a LangGraph graph with one grounding repair (`agent.py`), deterministic offline mode (`offline.py`), grounding check on every answer (`grounding.py`). Never reads `ground_truth`
   - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy, detection P1/P2, incident precision and coverage, forecast precision/recall/lift/lead)
   - `storage/db.py`: DuckDB schema, versioned; derived tables are cleared on re-ingest
   - `api/`: FastAPI with read-only DB access
@@ -41,7 +42,7 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
 - End-to-end: `cd frontend; npm run e2e` (synthetic data; `$env:E2E_REAL="1"` for the real data). Specs in `frontend/e2e/` (`demo.spec.ts` rehearses docs/DEMO_SCRIPT.md, real data only); data generator `backend/tests/e2e_data.py`
 - Advisor evaluation: `backend\.venv\Scripts\python research\advisor_eval\run_advisor_eval.py offline`
 - Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
-- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`, `logpulse correlate all`, `logpulse evaluate-correlation all`, `logpulse predict all`, `logpulse evaluate-prediction all`, `logpulse rca all`, `logpulse evaluate-rca all`; ask: `logpulse ask openstack "Why did INC-0003 happen?" --mode offline`
+- Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`, `logpulse correlate all`, `logpulse evaluate-correlation all`, `logpulse predict all`, `logpulse evaluate-prediction all`, `logpulse rca all`, `logpulse evaluate-rca all`; or all stages as agents: `logpulse agents run all --evaluate`; ask: `logpulse ask openstack "Why did INC-0003 happen?" --mode offline`
 - Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
 
 ## Conventions

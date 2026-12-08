@@ -1,22 +1,31 @@
-"""Claude advisor: a tool-using loop over the Messages API (the model chooses which tools to call).
+"""Claude advisor as a LangGraph graph over the Messages API (the model chooses which tools to call).
 
-The loop is written out rather than using the SDK's beta tool runner so that every tool result passes
-through ``Toolbox.run`` (which records the citations and numbers the grounding check needs) and so a
-fake client can drive it in tests. The model can only read stored results through the tools; it has no
-other tools, no web access and no access to the labels.
+    START -> claude -> tools -> claude -> ... -> check -> END
+                                            +-> repair -> claude  (at most MAX_REVISIONS times)
+
+``claude`` calls the model; ``tools`` runs the tool calls it asked for through ``Toolbox.run`` (which
+records the citations and numbers the grounding check needs); ``check`` runs the same grounding check
+the API applies to every answer; ``repair`` sends a failed answer back with the exact problems (ids no
+tool returned, numbers no tool result contains). The model reads stored results only through the tools;
+it has no other tools, no web access and no access to the labels. A fake client drives it in tests.
 """
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+import operator
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Protocol, TypedDict
 
-from logpulse.advisor.grounding import REFUSAL
+from langgraph.graph import END, START, StateGraph
+
+from logpulse.advisor.grounding import REFUSAL, check, is_refusal
 from logpulse.advisor.tools import TOOLS, Toolbox
 from logpulse.datasets.registry import DATASETS
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 EFFORT = "medium"
 MAX_TOKENS = 16_000
+MAX_REVISIONS = 1
 
 SYSTEM = """You are the LogPulse advisor. You answer questions about one log dataset, {name} \
 (id "{dataset_id}"), using only the tools provided. They read results that LogPulse computed and stored: \
@@ -61,12 +70,47 @@ def system_prompt(dataset_id: str) -> str:
     return SYSTEM.format(name=DATASETS[dataset_id].name, dataset_id=dataset_id, refusal=REFUSAL)
 
 
-def run(client: MessagesClient, tb: Toolbox, question: str, model: str, max_turns: int) -> tuple[str, str]:
-    """Answer one question; returns (answer text, model that answered)."""
-    messages: list[dict] = [{"role": "user", "content": question}]
+@dataclass(frozen=True)
+class AdvisorRun:
+    text: str
+    model: str
+    revisions: int = 0
+    trace: list[str] = field(default_factory=list)
+
+
+class _State(TypedDict):
+    messages: list[dict]
+    turns: int
+    revisions: int
+    answer: str | None
+    model: str | None
+    calls: list[Any]
+    stop: str
+    trace: Annotated[list[str], operator.add]
+
+
+def _problems(text: str, tb: Toolbox) -> list[str]:
+    """What the grounding check found wrong with a final answer (empty if it passes or is a refusal)."""
+    if is_refusal(text):
+        return []
+    g, _ = check(text, tb.citations, tb.outputs)
+    out = []
+    if g.invalid_citations:
+        out.append("these citations were not returned by any tool here: " + ", ".join(g.invalid_citations))
+    if g.unsupported_numbers:
+        out.append("these numbers or dates appear in no tool result: " + ", ".join(g.unsupported_numbers))
+    if g.uncited:
+        out.append("it cites nothing")
+    return out
+
+
+def build_graph(client: MessagesClient, tb: Toolbox, model: str, max_turns: int):
     tools = tool_schemas()
     system = system_prompt(tb.dataset_id)
-    for _ in range(max_turns):
+
+    def claude(state: _State) -> dict:
+        if state["turns"] >= max_turns:
+            raise AdvisorError(f"no final answer within {max_turns} model turns")
         response = client.beta.messages.create(
             model=model,
             max_tokens=MAX_TOKENS,
@@ -76,28 +120,93 @@ def run(client: MessagesClient, tb: Toolbox, question: str, model: str, max_turn
             cache_control={"type": "ephemeral"},  # tools + system prompt are identical per dataset
             system=system,
             tools=tools,
-            messages=messages,
+            messages=state["messages"],
         )
+        out: dict = {"turns": state["turns"] + 1, "model": response.model, "trace": ["claude"]}
         if response.stop_reason == "refusal":
-            return f"{REFUSAL}: the model declined to answer this question.", response.model
+            return out | {
+                "stop": "refusal",
+                "answer": f"{REFUSAL}: the model declined to answer this question.",
+            }
         if response.stop_reason == "max_tokens":
             raise AdvisorError("the answer was cut off at the output limit")
-        messages.append({"role": "assistant", "content": response.content})
+        messages = [*state["messages"], {"role": "assistant", "content": response.content}]
         calls = [b for b in response.content if b.type == "tool_use"]
         if response.stop_reason == "pause_turn":
-            continue
+            return out | {"messages": messages, "stop": "pause"}
         if calls:
-            results = []
-            for block in calls:
-                text, is_error = tb.run(block.name, block.input if isinstance(block.input, dict) else {})
-                result: dict[str, Any] = {"type": "tool_result", "tool_use_id": block.id, "content": text}
-                if is_error:
-                    result["is_error"] = True
-                results.append(result)
-            messages.append({"role": "user", "content": results})
-            continue
+            return out | {"messages": messages, "calls": calls, "stop": "tools"}
         answer = "".join(b.text for b in response.content if b.type == "text").strip()
         if not answer:
             raise AdvisorError("the model returned no text")
-        return answer, response.model
-    raise AdvisorError(f"no final answer within {max_turns} model turns")
+        return out | {"messages": messages, "answer": answer, "stop": "answer"}
+
+    def run_tools(state: _State) -> dict:
+        results = []
+        for block in state["calls"]:
+            text, is_error = tb.run(block.name, block.input if isinstance(block.input, dict) else {})
+            result: dict[str, Any] = {"type": "tool_result", "tool_use_id": block.id, "content": text}
+            if is_error:
+                result["is_error"] = True
+            results.append(result)
+        return {
+            "messages": [*state["messages"], {"role": "user", "content": results}],
+            "calls": [],
+            "trace": ["tools"],
+        }
+
+    def grounding(state: _State) -> dict:
+        return {"trace": ["check"]}
+
+    def after_check(state: _State) -> str:
+        if state["revisions"] < MAX_REVISIONS and _problems(state["answer"] or "", tb):
+            return "repair"
+        return END
+
+    def repair(state: _State) -> dict:
+        problems = "; ".join(_problems(state["answer"] or "", tb))
+        note = (
+            f"LogPulse's grounding check rejected that answer: {problems}. Write the whole answer again so "
+            "that it passes: cite only ids that a tool returned in this conversation and state only numbers "
+            "that appear in tool results (call a tool if you need one). Do not mention this check."
+        )
+        return {
+            "messages": [*state["messages"], {"role": "user", "content": note}],
+            "revisions": state["revisions"] + 1,
+            "answer": None,
+            "trace": ["repair"],
+        }
+
+    def after_claude(state: _State) -> str:
+        return {"refusal": END, "pause": "claude", "tools": "tools", "answer": "check"}[state["stop"]]
+
+    g = StateGraph(_State)
+    g.add_node("claude", claude)
+    g.add_node("tools", run_tools)
+    g.add_node("check", grounding)
+    g.add_node("repair", repair)
+    g.add_edge(START, "claude")
+    g.add_conditional_edges("claude", after_claude, ["claude", "tools", "check", END])
+    g.add_edge("tools", "claude")
+    g.add_conditional_edges("check", after_check, ["repair", END])
+    g.add_edge("repair", "claude")
+    return g.compile()
+
+
+def run(client: MessagesClient, tb: Toolbox, question: str, model: str, max_turns: int) -> AdvisorRun:
+    """Answer one question through the advisor graph."""
+    graph = build_graph(client, tb, model, max_turns)
+    state = graph.invoke(
+        {
+            "messages": [{"role": "user", "content": question}],
+            "turns": 0,
+            "revisions": 0,
+            "answer": None,
+            "model": None,
+            "calls": [],
+            "stop": "",
+            "trace": [],
+        },
+        {"recursion_limit": 4 * max_turns + 8},
+    )
+    return AdvisorRun(state["answer"], state["model"], state["revisions"], state["trace"])

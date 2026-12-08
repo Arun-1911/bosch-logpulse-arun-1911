@@ -329,6 +329,11 @@ alert cap and `known_at`, routing), the integration test
 (replay hides what was not yet known), and a Playwright check of the timeline. The label-boundary guard now
 also covers `risk/` and `recovery/`.
 
+## Agents (LangGraph) and the advisor graph (measured 2026-12-08, `feature/langgraph-agents`)
+- Pipeline graph: `inspector -> supervisor -> template_miner -> anomaly_detector -> correlator -> forecaster -> root_cause_analyst -> evaluator`, with the supervisor between every two agents. `tests/unit/test_agents.py` (stand-in agents) checks the order, that the evaluator runs only last and only with `--evaluate`, that a failed agent stops the run before later stages and the evaluator, `--from`, the inspector stopping a dataset that was not ingested, and that only `agents/evaluator.py` imports evaluation code. `tests/integration/test_agents.py` runs the real graph on synthetic OpenStack: the stored incidents and root-cause rows equal those of the stage commands, and the API and CLI serve the run.
+- Real data, `logpulse agents run <id> --evaluate`: OpenStack 14.8 s in all (9 incidents, 4 explained, time to clear for 4 of 9); BGL 4 min 27 s (187 incidents, 178 explained, 336 recommendations, time to clear for 182 of 187). Both reproduce the results of the stage commands. The synthetic Playwright data is now built through the graph.
+- Advisor graph: `claude -> tools -> claude -> ... -> check -> [repair -> claude] -> END`. Mocked-API tests: an answer with an invented citation and number is sent back once with both problems named, and the request history stays append-only; a fixed answer passes with `revisions = 1`; a still-wrong answer is shown flagged after one repair; a grounded answer is not sent back. Offline advisor evaluation rerun: 52/52 as expected and grounded. Claude mode has still not run against the live API (no credentials on this machine).
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -365,3 +370,4 @@ Or run each part on its own:
 | 2026-12-08 (BGL agents port, detector step, local) | 235 passed, 0 failed (22 new in `test_rack.py`); ruff clean | – | – | – |
 | 2026-12-08 (BGL agents port complete, local) | 248 passed, 0 failed; ruff clean. Offline advisor evaluation rerun: 48/48 as expected and grounded | 95 % of `logpulse` | 45 passed; typecheck clean; Playwright 32 passed (synthetic) and 38 passed on the real data (32 + 6 demo rehearsal, with the new BGL root-cause numbers) | Vite production build OK |
 | 2026-12-08 (time to clear, timeline and replay, local, `feature/chethan-features`) | 256 passed, 2 skipped (raw data not in the worktree), 0 failed; ruff clean. Offline advisor evaluation: 52/52 as expected and grounded | – | 47 passed; typecheck clean; Playwright 33 passed and 6 skipped (synthetic) and 39 passed on the real data (33 + 6 demo rehearsal) | Vite production build OK |
+| 2026-12-08 (LangGraph agents and advisor graph, local, `feature/langgraph-agents`) | 269 passed, 0 failed (real-data tests included); ruff clean. Offline advisor evaluation 52/52 | 96 % of `logpulse` | 50 passed; typecheck clean; Playwright 35 passed and 6 skipped (synthetic) and 41 passed on the real data | Vite production build OK |
