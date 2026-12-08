@@ -101,7 +101,17 @@ def test_robust_z_uses_only_earlier_windows():
         assert (joined[c].fill_null(0.0) - joined[f"{c}_full"].fill_null(0.0)).abs().max() < 1e-9
 
 
-ANALYSIS_PACKAGES = ("analytics", "templates", "detection", "correlation", "prediction", "rca", "recommend")
+ANALYSIS_PACKAGES = (
+    "analytics",
+    "templates",
+    "detection",
+    "correlation",
+    "prediction",
+    "rca",
+    "recommend",
+    "risk",
+    "recovery",
+)
 
 
 @pytest.mark.parametrize("package", [*ANALYSIS_PACKAGES, "advisor", "api"])

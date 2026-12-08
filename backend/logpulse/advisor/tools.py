@@ -40,6 +40,7 @@ from logpulse.domain.models import (
     Rate,
     RcaEvaluation,
     RcaRun,
+    RecoveryEvaluation,
     RootCauseAnalysis,
     TemplateEvaluation,
     ToolCall,
@@ -48,14 +49,16 @@ from logpulse.evaluation.correlation import ARTIFACT as CORRELATION_EVAL
 from logpulse.evaluation.detection import ARTIFACT as DETECTION_EVAL
 from logpulse.evaluation.prediction import ARTIFACT as PREDICTION_EVAL
 from logpulse.evaluation.rca import ARTIFACT as RCA_EVAL
+from logpulse.evaluation.recovery import ARTIFACT as RECOVERY_EVAL
 from logpulse.evaluation.templates import ARTIFACT as TEMPLATE_EVAL
 from logpulse.prediction.pipeline import ARTIFACT as PREDICTION_RUN
 from logpulse.rca import read as rca_read
 from logpulse.rca.pipeline import ARTIFACT as RCA_RUN
+from logpulse.recovery.config import DEFAULT as RECOVERY_CFG
 from logpulse.storage import db
 
 Severity = Literal["critical", "high", "medium", "low"]
-EvaluationArea = Literal["templates", "detection", "correlation", "prediction", "rca"]
+EvaluationArea = Literal["templates", "detection", "correlation", "prediction", "rca", "recovery"]
 MAX_LIST = 20
 
 _EVALUATIONS: dict[str, tuple[str, type[BaseModel], str]] = {
@@ -64,6 +67,7 @@ _EVALUATIONS: dict[str, tuple[str, type[BaseModel], str]] = {
     "correlation": (CORRELATION_EVAL, CorrelationEvaluation, "logpulse evaluate-correlation"),
     "prediction": (PREDICTION_EVAL, PredictionEvaluation, "logpulse evaluate-prediction"),
     "rca": (RCA_EVAL, RcaEvaluation, "logpulse evaluate-rca"),
+    "recovery": (RECOVERY_EVAL, RecoveryEvaluation, "logpulse evaluate-rca"),
 }
 _EVIDENCE_KINDS: set[str] = {"event", "template", "metric", "session", "anomaly", "incident", "precursor"}
 
@@ -178,8 +182,10 @@ class Toolbox:
     def artifact[M: BaseModel](self, kind: str, model: type[M], command: str) -> M:
         found = db.get_artifact(self.con, self.dataset_id, kind, model)
         if found is None:
-            raise ToolError(f"Not available: '{kind}' has not been computed for {self.dataset_id}. "
-                            f"Run: {command} {self.dataset_id}")
+            raise ToolError(
+                f"Not available: '{kind}' has not been computed for {self.dataset_id}. "
+                f"Run: {command} {self.dataset_id}"
+            )
         return found
 
     def maybe_artifact[M: BaseModel](self, kind: str, model: type[M]) -> M | None:
@@ -446,6 +452,46 @@ def get_incident(tb: Toolbox, a: IncidentArgs) -> dict:
             }
             for r in rc.recommendations
         ]
+    tl = correlation_read.incident_timeline(tb.con, tb.dataset_id, a.incident_id)
+    if tl is not None and tl.tier is not None:
+        t = tl.tier
+        out["risk_tier"] = {
+            "cite": tb.cite("incident", inc.incident_id, inc.title),
+            "tier": t.tier,
+            "tier_after_later_racks": t.tier_now,
+            "decided_at": t.decided_at,
+            "reasons": t.reasons,
+            "owner": t.owner,
+            "meaning": "a table lookup on racks and hints in the first 5 minutes, not a probability",
+        }
+    if tl is not None and tl.recovery is not None:
+        r = tl.recovery
+        out["time_to_clear"] = {
+            "basis": r.basis,
+            "earlier_incidents": r.earlier,
+            "median_min": r.median_min,
+            "middle_half_min": None if r.p25_min is None else [r.p25_min, r.p75_min],
+            "long_threshold_min": RECOVERY_CFG.long_min,
+            "earlier_lasting_at_least_long_threshold": r.long_earlier,
+            "this_incident_lasted_min": r.actual_min,
+            "earlier_examples": [
+                tb.cite("incident", e.ref, "earlier incident in the basis")
+                for e in r.evidence
+                if e.ref != inc.incident_id
+            ][:3],
+            "meaning": "how long earlier incidents of this kind lasted until their alerts stopped; not a "
+            "promise and not a repair time. Measured: knowing the kind did not beat ignoring it.",
+        }
+    if tl is not None:
+        out["timeline"] = [
+            {
+                "at": e.ts,
+                "known_live_at": e.known_at,
+                "what": e.kind,
+                "event": e.title,
+            }
+            for e in tl.events[:14]
+        ]
     out["summary"] = f"{inc.incident_id}: {inc.title}"
     return out
 
@@ -500,9 +546,7 @@ def get_recommendations(tb: Toolbox, _: NoArgs) -> dict:
                 "kind": s.kind,
                 "priority": s.priority,
                 "incidents": s.incidents,
-                "example_incidents": [
-                    tb.cite("incident", i, f"incident {i}") for i in s.incident_ids[:5]
-                ],
+                "example_incidents": [tb.cite("incident", i, f"incident {i}") for i in s.incident_ids[:5]],
                 "example_actions": s.example.actions,
             }
             for s in summaries
@@ -514,8 +558,7 @@ def get_recommendations(tb: Toolbox, _: NoArgs) -> dict:
 def get_risk(tb: Toolbox, _: NoArgs) -> dict:
     run = tb.artifact(PREDICTION_RUN, PredictionRun, "logpulse predict")
     rows = tb.con.execute(
-        "SELECT payload_json FROM forecasts WHERE dataset_id = ? AND warning "
-        "ORDER BY issued_at DESC LIMIT 5",
+        "SELECT payload_json FROM forecasts WHERE dataset_id = ? AND warning ORDER BY issued_at DESC LIMIT 5",
         [tb.dataset_id],
     ).fetchall()
     warnings = []
@@ -628,6 +671,18 @@ def get_evaluation(tb: Toolbox, a: EvaluationArgs) -> dict:
         ]
         out["labelled_unit_checks"] = ev.checks
         out["notes"] = ev.notes
+    elif isinstance(ev, RecoveryEvaluation):
+        out["scores"] = [
+            {
+                "method": s.method,
+                "scored": s.scored,
+                "actual_inside_middle_half": _rate(s.within_middle_half),
+                "median_abs_error_min": s.median_abs_error_min,
+                "mean_abs_error_min": s.mean_abs_error_min,
+            }
+            for s in ev.scores
+        ]
+        out["notes"] = ev.notes
     out["meaning"] = (
         "Rates are k/n with 95% Clopper-Pearson intervals. Thresholds were fixed before evaluation; "
         "nothing was tuned on the labels."
@@ -677,7 +732,8 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec(
             "get_incident",
             "One incident in full: member anomalies, ranked root-cause hypotheses with support and "
-            "evidence, ruled-out alternatives and recommendations. Call this for 'why' questions about "
+            "evidence, ruled-out alternatives, recommendations, its risk tier (BGL), expected time to "
+            "clear from earlier incidents, and its timeline. Call this for 'why' questions about "
             "a specific incident.",
             IncidentArgs,
             get_incident,
@@ -705,9 +761,9 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         ToolSpec(
             "get_evaluation",
-            "Measured quality against the labels for one area (templates, detection, correlation, "
-            "prediction, rca), with confidence intervals. Call this before saying how reliable "
-            "anything is.",
+            "Measured quality for one area (templates, detection, correlation, prediction, rca against "
+            "the labels; recovery against measured incident durations), with confidence intervals. "
+            "Call this before saying how reliable anything is.",
             EvaluationArgs,
             get_evaluation,
         ),

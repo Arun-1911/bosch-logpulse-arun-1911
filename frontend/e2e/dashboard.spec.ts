@@ -87,6 +87,19 @@ test("an incident opens its evidence graph", async ({ page }) => {
   await expect(page.getByTestId("graph-table").getByRole("row")).not.toHaveCount(0);
 });
 
+test("an incident's timeline replays what was known at each moment", async ({ page }) => {
+  await page.goto("/incidents?ds=bgl");
+  await page.getByTestId("incident-list").getByRole("button").first().click();
+  const tl = page.getByTestId("incident-timeline");
+  await expect(tl.getByText("Timeline and replay")).toBeVisible();
+  await expect(tl.getByTestId("recovery")).toContainText("Expected time to clear");
+  const slider = tl.getByLabel("Replay time");
+  if (await slider.count()) {
+    await slider.fill("0");
+    await expect(tl.getByTestId("replay-clock")).toContainText("known at");
+  }
+});
+
 test("root cause shows ranked hypotheses, ruled-out alternatives and the evaluation", async ({ page }) => {
   await page.goto("/root-cause?ds=openstack");
   await page.getByTestId("rca-list").getByRole("button").first().click();

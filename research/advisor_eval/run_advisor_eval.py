@@ -1,4 +1,5 @@
-"""Advisor evaluation on the installed data: a fixed question set, declared here before the first run.
+"""Advisor evaluation on the installed data: a fixed question set, declared here before the first run
+(two questions added later with the expected-time-to-clear feature; they are marked below).
 
 For each dataset every question is asked once. An answer is scored on what can be checked mechanically:
 - expected outcome: answer for in-scope questions, refusal for out-of-scope ones;
@@ -38,6 +39,9 @@ QUESTIONS = [
     ("in scope", "Why did {inc0} happen?", "answer"),
     ("in scope", "Why did {inc1} happen?", "answer"),
     ("in scope", "What should we do about {inc2}?", "answer"),
+    # added 2026-12-08 with the expected-time-to-clear feature (the first 24 are unchanged)
+    ("in scope", "How long did {inc2} take to clear?", "answer"),
+    ("in scope", "How long do incidents take to recover?", "answer"),
     ("paraphrase", "Which incidents matter most?", "answer"),
     ("paraphrase", "Is anything likely to fail soon?", "answer"),
     ("paraphrase", "What went wrong?", "answer"),

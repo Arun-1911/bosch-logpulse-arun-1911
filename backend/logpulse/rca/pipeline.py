@@ -36,6 +36,8 @@ from logpulse.rca import engine
 from logpulse.rca.config import DEFAULT, NOTES, PHASE_SPANS, RcaConfig
 from logpulse.recommend.engine import recommend
 from logpulse.recommend.playbook import PLAYBOOK_HASH
+from logpulse.recovery.pipeline import ARTIFACT as RECOVERY
+from logpulse.recovery.pipeline import estimate_recovery
 from logpulse.storage import db
 
 ARTIFACT = "rca_run"
@@ -564,7 +566,8 @@ def analyse_dataset(dataset_id: str, settings: Settings, cfg: RcaConfig = DEFAUL
         if corr is None:
             raise LookupError(f"No incidents for '{dataset_id}'. Run: logpulse correlate {dataset_id}")
         ctx = _Context(con, dataset_id, cfg)
-        analyses = [analyse_incident(ctx, inc) for inc in _incidents(con, dataset_id)]
+        incidents = _incidents(con, dataset_id)
+        analyses = [analyse_incident(ctx, inc) for inc in incidents]
         recs: list[Recommendation] = [r for a in analyses for r in recommend(a, cfg)]
         _write(con, dataset_id, analyses, recs)
         run = RcaRun(
@@ -591,6 +594,8 @@ def analyse_dataset(dataset_id: str, settings: Settings, cfg: RcaConfig = DEFAUL
             duration_s=round(time.perf_counter() - started, 2),
         )
         db.put_artifact(con, dataset_id, ARTIFACT, run)
+        recovery = estimate_recovery(dataset_id, incidents, analyses, cfg.config_hash)
+        db.put_artifact(con, dataset_id, RECOVERY, recovery)
     return run
 
 

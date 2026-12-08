@@ -20,6 +20,7 @@ import duckdb
 from logpulse.config import Settings
 from logpulse.domain.models import Incident, RcaEvaluation, RcaRun, RcaScore, RootCauseAnalysis
 from logpulse.evaluation.detection import rate
+from logpulse.evaluation.recovery import evaluate_recovery
 from logpulse.rca.categories import categorize
 from logpulse.rca.config import DEFAULT, RcaConfig
 from logpulse.rca.pipeline import ARTIFACT as RUN_ARTIFACT
@@ -298,4 +299,5 @@ def evaluate_rca(dataset_id: str, settings: Settings, cfg: RcaConfig = DEFAULT) 
             notes=notes,
         )
         db.put_artifact(con, dataset_id, ARTIFACT, ev)
+        evaluate_recovery(con, dataset_id)
     return ev

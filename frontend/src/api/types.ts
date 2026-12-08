@@ -439,6 +439,50 @@ export interface IncidentRiskTier {
   evidence: EvidenceRef[];
 }
 
+export interface IncidentRecovery {
+  incident_id: string;
+  decided_at: string;
+  kind: string;
+  basis: "same kind" | "all earlier incidents" | "not enough history";
+  earlier: number;
+  median_min: number | null;
+  p25_min: number | null;
+  p75_min: number | null;
+  long_earlier: number;
+  actual_min: number;
+  evidence: EvidenceRef[];
+}
+
+export type TimelineKind =
+  | "incident_start"
+  | "alert"
+  | "alerts_collapsed"
+  | "first_sign"
+  | "tier"
+  | "tier_raised"
+  | "expected_clear"
+  | "incident_end";
+
+export interface TimelineEvent {
+  ts: string;
+  known_at: string | null;
+  kind: TimelineKind;
+  title: string;
+  detail: string;
+  evidence: EvidenceRef[];
+}
+
+export interface IncidentTimeline {
+  incident_id: string;
+  dataset_id: string;
+  start_ts: string;
+  end_ts: string;
+  events: TimelineEvent[];
+  recovery: IncidentRecovery | null;
+  tier: IncidentRiskTier | null;
+  notes: string[];
+}
+
 export interface RiskTierRun {
   dataset_id: string;
   generated_at: string;

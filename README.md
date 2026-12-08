@@ -17,9 +17,10 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 | Incidents | 12 anomalies → 5 incidents with evidence graphs; all 4 labelled builds covered | 3,650 rack alerts → 187 incidents; 72 % contain an alert, 139/143 alert episodes covered; each with a Low/Med/High tier (a table lookup, not a probability) |
 | Early warning / forecast | Warns during the build: lift 29.2 over chance | Next-hour forecast has **no skill against the labels** (lift 0.94), reported, not tuned |
 | Root cause | Each labelled build: boot phase overran (strong); alternatives ruled out; a collection gap told apart from a slow build | Failure family of the first cause line: 87/134, **above** both baselines (62/134, 56/134). Exact template: 23/134, still **below** the ERROR-template baseline (85/134), reported |
-| AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 48/48 on a fixed question set (offline mode) |
+| Expected time to clear | Too few incidents for an estimate (4 of 9) | How long earlier incidents of the same kind lasted: shown per incident, but **no better than ignoring the kind** (mean error 16.3 vs 16.1 min), reported |
+| AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 52/52 on a fixed question set (offline mode) |
 
-**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 248 backend, 45 frontend and 38 browser tests, run by CI on every push.
+**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 256 backend, 47 frontend and 39 browser tests, run by CI on every push.
 
 ## What it does
 - **Data:** verified download of the official LogHub archives (MD5), parsers for OpenStack and BGL that keep every line (207,820 and 4,747,963) and count malformed ones, multi-line tracebacks folded.
@@ -30,6 +31,7 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 - **Prediction:** in-build early warning (OpenStack); rolling-origin hourly forecast and precursor screen (BGL); a risk index that is a percentile, not a probability.
 - **Root cause and recommendations:** hypotheses tested against earlier data, ranked with graded support, ruled-out alternatives shown; a declared 15-rule playbook whose every recommendation cites its evidence.
 - **AI advisor:** eight read-only tools over the stored results; Claude tool loop (`claude-opus-5-5`) when credentials exist, a deterministic offline mode otherwise; every answer checked (citations must come from a tool, numbers from a tool result). Claude mode is tested against a mocked API only.
+- **Incident timeline and replay** (after Chethan's timeline): every incident's events in order with the time each could have been known live; the dashboard replays it step by step. **Expected time to clear** comes from measured durations of earlier incidents, not hand-written runbook values.
 - **Dashboard:** Overview, Datasets, Explore, Anomalies, Incidents, Prediction & risk, Root cause, Recommendations and AI advisor, all on live API data, usable at phone width.
 
 ## Problem statement
@@ -186,7 +188,7 @@ data/               (git-ignored) raw datasets, archives, DuckDB file
 - [FINAL_EVALUATION](docs/FINAL_EVALUATION.md)
 
 ## Credits
-The BGL per-rack detector, incident grouping, risk tiers, message families and their playbook actions are ported from Meghna Mandawra's BGL agents ([Meghs21/BoschHack](https://github.com/Meghs21/BoschHack)), adapted to this pipeline: the detector's routine-template list reads no labels, and her label-trained list is scored only in `evaluation/` as a comparison. The ported modules name her in their docstrings and config notes.
+The BGL per-rack detector, incident grouping, risk tiers, message families and their playbook actions are ported from Meghna Mandawra's BGL agents ([Meghs21/BoschHack](https://github.com/Meghs21/BoschHack)), adapted to this pipeline: the detector's routine-template list reads no labels, and her label-trained list is scored only in `evaluation/` as a comparison. The ported modules name her in their docstrings and config notes. The incident timeline and replay, the expected time to clear, and the advisor's answer shape follow Chethan's Day 2 features ([Chethan616/Bosch](https://github.com/Chethan616/Bosch)), rebuilt on real data: his recovery times were hand-written, so ours are measured.
 
 ## Data licence and citation
 The datasets come from LogHub (Zhu et al., ISSRE 2023), distributed through Zenodo record 8196385. Please cite LogHub and the original dataset papers listed in their READMEs.

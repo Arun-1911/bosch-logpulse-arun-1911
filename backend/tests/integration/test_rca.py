@@ -215,3 +215,31 @@ def test_cli_rca_and_evaluate(settings, monkeypatch):
         assert r.exit_code == 0 and "boot phase overran" in r.output, r.output
     finally:
         get_settings.cache_clear()
+
+
+def test_time_to_clear_and_timeline_are_served_and_used_by_the_advisor(bgl_racks):
+    from logpulse.advisor.service import ask
+    from logpulse.domain.models import RecoveryEvaluation, RecoveryRun
+
+    settings, run = bgl_racks
+    evaluate_rca("bgl", settings)
+    with db.session(settings.db_path, read_only=True) as con:
+        rec = db.get_artifact(con, "bgl", "incident_recovery", RecoveryRun)
+        ev = db.get_artifact(con, "bgl", "recovery_evaluation", RecoveryEvaluation)
+    assert rec is not None and len(rec.estimates) == run.incidents
+    assert ev is not None and ev.scores[0].scored == rec.with_estimate
+    for e in rec.estimates:  # every incident in the basis had ended before this one's first alert
+        assert e.median_min is None or e.earlier >= rec.config["min_earlier"]
+    c = TestClient(create_app(settings))
+    iid = rec.estimates[-1].incident_id
+    tl = c.get(f"/api/datasets/bgl/incidents/{iid}/timeline").json()
+    kinds = [e["kind"] for e in tl["events"]]
+    assert kinds[0] == "incident_start" and "incident_end" in kinds and "alert" in kinds
+    assert [e["ts"] for e in tl["events"]] == sorted(e["ts"] for e in tl["events"])  # expected may come last
+    assert tl["tier"] is not None and "tier" in kinds
+    assert c.get("/api/datasets/bgl/incidents/INC-9999/timeline").status_code == 404
+    with db.session(settings.db_path, read_only=True) as con:
+        a = ask(con, settings, "bgl", f"Why did {iid} happen?", mode="offline")
+        b = ask(con, settings, "bgl", "How long do incidents take to recover?", mode="offline")
+    assert a.grounding.passed and "Risk tier:" in a.answer and "Why:" in a.answer
+    assert b.grounding.passed and "Expected time to clear" in b.answer

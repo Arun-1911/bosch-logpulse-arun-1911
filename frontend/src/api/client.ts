@@ -18,6 +18,7 @@ import type {
   RiskTierRun,
   CorrelationRun,
   IncidentDetail,
+  IncidentTimeline,
   IncidentPage,
   IncidentQuery,
   AnomalyPage,
@@ -169,6 +170,15 @@ export const api = {
   incident: (datasetId: string, incidentId: string, signal?: AbortSignal) =>
     getJson<IncidentDetail>(
       `${ds(datasetId)}/incidents/${encodeURIComponent(incidentId)}`,
+      signal,
+    ),
+  incidentTimeline: (
+    datasetId: string,
+    incidentId: string,
+    signal?: AbortSignal,
+  ) =>
+    getJson<IncidentTimeline>(
+      `${ds(datasetId)}/incidents/${encodeURIComponent(incidentId)}/timeline`,
       signal,
     ),
   riskTiers: (datasetId: string, signal?: AbortSignal) =>

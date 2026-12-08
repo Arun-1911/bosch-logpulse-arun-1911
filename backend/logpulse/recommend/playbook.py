@@ -372,9 +372,7 @@ RULES: tuple[Rule, ...] = (
         ("first_failure",),
         r"^crash_dump$",
         "Attach the crash dump to the investigation",
-        (
-            "Attach the register-dump lines ({subject}, from {first_seen}) to the incident investigation",
-        ),
+        ("Attach the register-dump lines ({subject}, from {first_seen}) to the incident investigation",),
         "Register and CPU state printed while a node crashed: a side effect, not a cause on its own.",
     ),
     Rule(
