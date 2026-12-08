@@ -52,6 +52,8 @@ This list is kept current as the project progresses.
 - **No OpenStack precursor screen.** With 5 positive builds a template-level test has no statistical power.
 
 ## Root cause and recommendations
+- **Expected time to clear has no skill beyond the base rate.** It reports how long earlier incidents of the same kind lasted; on BGL that is no better than ignoring the kind (mean error 16.3 vs 16.1 min). Durations measure when the unusual log activity stopped, not when anything was repaired, and BGL's 5-minute windows make most incidents exactly 5 min long.
+- **Replay is per incident.** It shows what was known at each moment inside one incident; there is no machine-wide replay clock yet.
 - **Below simple baselines on BGL at the template level.** The first-ranked hypothesis's template points at the labelled alert category in 23/134 incidents; the most frequent ERROR/CRITICAL template does so in 85/134. At the family level (the ported first-failure family) it is above its baselines, 87/134 against 62/134 and 56/134. The family table is declared from BGL message meanings, not learned. Re-ranking on the labels would tune on them, so it was not done.
 - **OpenStack causes cannot be verified.** The labels name 4 anomalous instances, not the injected fault. The analysis localises all of them to the boot phase (image creation and domain start), which is consistent but unconfirmed.
 - **p-values are approximations, not calibrated.** Template tests use the burst detector's negative binomial / Poisson tail with a Bonferroni factor; phase delays use a normal tail of a robust z. Very large bursts saturate at the 1e-300 floor, where ties are broken by time. `weight` is a share of the ranking score, not a probability of being the cause.

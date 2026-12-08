@@ -6,7 +6,18 @@ from typing import Literal
 
 import duckdb
 
-from logpulse.domain.models import Anomaly, EvidenceGraph, Incident, IncidentDetail, IncidentPage
+from logpulse.correlation.timeline import build_timeline
+from logpulse.domain.models import (
+    Anomaly,
+    EvidenceGraph,
+    Incident,
+    IncidentDetail,
+    IncidentPage,
+    IncidentTimeline,
+    RecoveryRun,
+    RiskTierRun,
+    RootCauseAnalysis,
+)
 from logpulse.storage import db
 
 IncidentSort = Literal["time", "severity", "size"]
@@ -66,4 +77,28 @@ def incident_detail(
         incident=inc,
         anomalies=[Anomaly.model_validate_json(r[0]) for r in rows],
         graph=EvidenceGraph.model_validate_json(row[1]),
+    )
+
+
+def incident_timeline(
+    con: duckdb.DuckDBPyConnection, dataset_id: str, incident_id: str
+) -> IncidentTimeline | None:
+    """The incident's timeline from stored results; stages not run yet are simply left out."""
+    detail = incident_detail(con, dataset_id, incident_id)
+    if detail is None:
+        return None
+    tiers = db.get_artifact(con, dataset_id, "incident_risk", RiskTierRun)
+    recovery = db.get_artifact(con, dataset_id, "incident_recovery", RecoveryRun)
+    row = db.first(
+        con.execute(
+            "SELECT payload_json FROM root_causes WHERE dataset_id = ? AND incident_id = ?",
+            [dataset_id, incident_id],
+        )
+    )
+    return build_timeline(
+        detail.incident,
+        detail.anomalies,
+        next((t for t in tiers.tiers if t.incident_id == incident_id), None) if tiers else None,
+        RootCauseAnalysis.model_validate_json(row[0]) if row else None,
+        next((r for r in recovery.estimates if r.incident_id == incident_id), None) if recovery else None,
     )

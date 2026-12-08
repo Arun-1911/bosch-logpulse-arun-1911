@@ -301,5 +301,7 @@ def clear_rca(con: duckdb.DuckDBPyConnection, dataset_id: str) -> None:
     con.execute("DELETE FROM root_causes WHERE dataset_id = ?", [dataset_id])
     con.execute("DELETE FROM recommendations WHERE dataset_id = ?", [dataset_id])
     con.execute(
-        "DELETE FROM artifacts WHERE dataset_id = ? AND kind IN ('rca_run', 'rca_evaluation')", [dataset_id]
+        "DELETE FROM artifacts WHERE dataset_id = ? AND kind IN "
+        "('rca_run', 'rca_evaluation', 'incident_recovery', 'recovery_evaluation')",
+        [dataset_id],
     )

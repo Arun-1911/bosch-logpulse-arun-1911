@@ -157,6 +157,35 @@ class RiskTierRun(_Model):
     notes: list[str]
 
 
+class IncidentRecovery(_Model):
+    """How long earlier incidents of the same kind took to clear, known at this incident's first alert.
+    Measured durations only; not a promise and not a probability."""
+
+    incident_id: str
+    decided_at: datetime
+    kind: str = Field(description="first-ranked hypothesis kind (BGL: first_failure:<family>)")
+    basis: Literal["same kind", "all earlier incidents", "not enough history"]
+    earlier: int = Field(description="earlier incidents in the basis, all ended before decided_at")
+    median_min: float | None
+    p25_min: float | None
+    p75_min: float | None
+    long_earlier: int = Field(description="of those, how many lasted at least long_min minutes")
+    actual_min: float = Field(description="this incident's own duration: the outcome, never an input")
+    evidence: list[EvidenceRef]
+
+
+class RecoveryRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    rca_config_hash: str
+    method: str
+    estimates: list[IncidentRecovery]
+    with_estimate: int
+    notes: list[str]
+
+
 class Recommendation(_Model):
     recommendation_id: str
     dataset_id: str
@@ -523,6 +552,38 @@ class IncidentDetail(_Model):
     graph: EvidenceGraph
 
 
+class TimelineEvent(_Model):
+    """One moment in an incident. known_at says when LogPulse could have shown it during a live replay;
+    None marks retrospective results (root-cause analysis reads the whole incident)."""
+
+    ts: datetime
+    known_at: datetime | None
+    kind: Literal[
+        "incident_start",
+        "alert",
+        "alerts_collapsed",
+        "first_sign",
+        "tier",
+        "tier_raised",
+        "expected_clear",
+        "incident_end",
+    ]
+    title: str
+    detail: str = ""
+    evidence: list[EvidenceRef] = Field(default_factory=list)
+
+
+class IncidentTimeline(_Model):
+    incident_id: str
+    dataset_id: str
+    start_ts: datetime
+    end_ts: datetime
+    events: list[TimelineEvent]
+    recovery: IncidentRecovery | None = None
+    tier: IncidentRiskTier | None = None
+    notes: list[str]
+
+
 class CorrelationRun(_Model):
     dataset_id: str
     generated_at: datetime
@@ -771,6 +832,25 @@ class RcaRun(_Model):
     playbook_hits: dict[str, int]
     notes: list[str]
     duration_s: float
+
+
+class RecoveryScore(_Model):
+    method: str
+    scored: int = Field(description="incidents that had an estimate")
+    within_middle_half: Rate = Field(description="actual duration inside the 25th-75th percentile range")
+    median_abs_error_min: float | None
+    mean_abs_error_min: float | None
+
+
+class RecoveryEvaluation(_Model):
+    """Expected time to clear against the measured durations (no labels)."""
+
+    dataset_id: str
+    generated_at: datetime
+    recovery_config_hash: str
+    incidents: int
+    scores: list[RecoveryScore]
+    notes: list[str]
 
 
 class RcaScore(_Model):

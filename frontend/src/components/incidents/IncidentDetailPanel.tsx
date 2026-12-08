@@ -5,6 +5,7 @@ import { fmtDetector, fmtTs } from "../../lib/format";
 import { SeverityBadge } from "../detection/AnomalyTable";
 import { ErrorState, Loading } from "../StateViews";
 import { EvidenceGraphView, fmtBasis } from "./EvidenceGraphView";
+import { IncidentTimelineView } from "./IncidentTimelineView";
 
 export function IncidentDetailPanel({
   datasetId,
@@ -63,6 +64,10 @@ export function IncidentDetailPanel({
         </dl>
       </div>
       {tier && <TierBlock tier={tier} />}
+      <IncidentTimelineView
+        datasetId={datasetId}
+        incidentId={inc.incident_id}
+      />
       <div>
         <h4 className="text-xs font-medium text-slate-700">
           Member anomalies ({anomalies.length})

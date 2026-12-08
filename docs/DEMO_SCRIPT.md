@@ -32,6 +32,7 @@ Open **Anomalies**, OpenStack, and scroll to **Evaluation against the labels**.
 Open **Incidents**, OpenStack, and select **INC-0003**.
 - Two labelled slow builds grouped by **same service, same session**; "Why these were grouped" lists the shared identifiers.
 - Evidence graph: incident → anomalies → VM instances → log lines. It is labelled "correlation, not causation". Click **Show as table** for a text version.
+- **Timeline and replay**, below the evidence graph: press **Replay**. Events show up only from the moment they were known (alerts when they were raised, the risk tier when it was decided). Root-cause hints are marked retrospective. The expected time to clear is the measured duration of earlier incidents, and is shown only when enough of them had ended; it is not a promise.
 
 ## 5. Root cause and recommendations (1 min 30 s)
 Open **Root cause**, OpenStack, **INC-0003**.
@@ -58,8 +59,8 @@ Open **AI advisor**, OpenStack.
 Say: "The advisor has 8 read-only tools over the stored results. It can't see labels, and each answer is checked before it is shown. Without credentials it runs a deterministic offline mode; with credentials it runs a Claude tool loop through the same tools and the same check."
 
 ## 8. Close: reproducibility (30 s)
-- A fresh clone and `scripts\setup.ps1` reproduce every number above (verified 2026-12-08, 27 minutes on the first run).
-- 210 backend tests, 44 frontend tests and 32 browser tests; CI runs them all on every push.
+- A fresh clone and `scripts\setup.ps1` rebuild every result from the raw logs (checked on a clean clone on 2026-12-08, 27 minutes on the first run, before the BGL rack agents and time-to-clear were added; `frontend/e2e/demo.spec.ts` checks the current numbers on the real data).
+- 256 backend tests, 47 frontend tests and 39 browser tests; CI runs them on every push (the demo rehearsal needs the real data, so CI skips it).
 - The full results with intervals are in [FINAL_EVALUATION.md](FINAL_EVALUATION.md); the limits are in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## If something goes wrong

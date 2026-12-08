@@ -12,6 +12,7 @@ const SUGGESTIONS = [
   "What caused them?",
   "What should we do?",
   "What is the risk right now?",
+  "How long do incidents take to clear?",
   "How accurate is the root-cause analysis?",
 ];
 
