@@ -10,7 +10,7 @@
 | Integration | pytest (`-m integration`) | `backend/tests/integration` | Filesystem, HTTP (mocked with `httpx.MockTransport`), DuckDB, FastAPI `TestClient` |
 | Dataset | pytest (`-m dataset`) | `backend/tests/dataset` | Runs against the real downloaded data; skipped automatically when `data/raw` is missing |
 | Frontend | Vitest + Testing Library | `frontend/src/**/*.test.tsx` | Rendering, loading, error and empty states, with API responses mocked at `fetch` |
-| End-to-end | Playwright | `frontend/e2e` (Phase 5) | Real backend and real data through the browser |
+| End-to-end | Playwright 1.65 (Chromium) | `frontend/e2e` | Real FastAPI backend and Vite dev server through the browser. By default on generated synthetic data for both datasets (`backend/tests/e2e_data.py`, every pipeline stage), which is what CI runs; `E2E_REAL=1` runs the same specs on the installed real data. Assertions are about structure and links, not exact numbers. The advisor is forced offline |
 | Static | ruff, `tsc --noEmit` | – | Lint and type checks |
 | Model evaluation | `logpulse evaluate` (Phase 3) | – | Precision, recall and F1 with confidence intervals; false-alarm rate; lead time; causal protocol P1 and secondary P2 |
 
@@ -79,6 +79,11 @@
 | Advisor answers cite only items a tool returned, and numbers come from tool results | `test_offline_answers_are_grounded_and_cite_real_items` (10 question types), `test_invented_citation_and_number_are_flagged`, grounding unit tests (rounding, %, units, ranges, ids not read as numbers) | ✅ Phase 4b |
 | Claude loop request shape, tool round trips, errors and fallback | Real SDK over `httpx2.MockTransport`: strict tools, effort, server-side fallback beta, `is_error` tool results, refusal stop reason, 401 → offline fallback | ✅ Phase 4b (not run against the live API) |
 | Advisor never reads labels | Label-leakage test covers the `advisor` package | ✅ Phase 4b |
+| Every view renders both datasets from the API with no error, no unresolved loading state, no console error and no 5xx | `e2e/dashboard.spec.ts` (7 views × 2 datasets) | ✅ Phase 5 |
+| Overview links each stage to its view; stage not yet run names its command | `e2e/dashboard.spec.ts`, `OverviewPage.test.tsx` | ✅ Phase 5 |
+| Evidence graph draws, and its table view lists the edges | `an incident opens its evidence graph` (found an empty-table bug that unit tests could not, since Cytoscape does not render in jsdom; fixed) | ✅ Phase 5 |
+| Advisor in the browser: grounded answer, citation chip opens the cited incident, refusal shown as declined | `e2e/advisor.spec.ts` | ✅ Phase 5 |
+| No view scrolls sideways at phone width (375 px); unknown route shows not-found | `e2e/layout.spec.ts` | ✅ Phase 5 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
 Grouping accuracy (GA) and F1 grouping accuracy (FGA) against the LogHub 2k annotations. Results are identical for the original and the corrected annotation sets, and for the isolated 2k run and the full-run ids on the same lines. All 2,000 annotated lines of each dataset matched a stored event on timestamp + message.

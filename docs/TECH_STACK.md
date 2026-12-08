@@ -38,7 +38,7 @@ The guiding constraint: one developer, a hackathon timeline, local demonstration
 | Charts | **Apache ECharts 6.1** | Time series, heatmaps and large datasets with canvas rendering. | Recharts (SVG, slow on large series), Plotly (heavy bundle). |
 | Graph view | **Cytoscape.js 3.35** | Interactive evidence graphs with layouts. | vis-network, D3 hand-built. |
 | Styling | **Tailwind CSS 4.3** | Consistent design tokens, fast to build with. | Component kits that are heavier to theme. |
-| Testing | **pytest 9.2 + pytest-cov 7.1, Vitest 5.1 + Testing Library, ruff 0.17.6** | Fast, standard tooling. Coverage is reported. Playwright end-to-end tests are planned for Phase 5. | – |
+| Testing | **pytest 9.2 + pytest-cov 7.1, Vitest 5.1 + Testing Library, ruff 0.17.6, Playwright 1.65 (Chromium)** | Fast, standard tooling. Coverage is reported. Playwright runs the real backend and dashboard; it found a bug the jsdom unit tests could not. | – |
 | CI | **GitHub Actions** | Lint, test and build on every push and pull request. | – |
 | Deployment | **Local scripts** (`scripts/setup.*`, `dev.*`, `test.*`) | Docker is not installed on the development machine, so a Docker path can't be verified. Native scripts are reproducible on Windows and Linux. | Docker Compose (may be added later, clearly marked as unverified locally). Kubernetes (unnecessary). |
 

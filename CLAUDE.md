@@ -36,6 +36,7 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
 - Backend tests: `cd backend; .venv\Scripts\python -m pytest`
 - Lint: `.venv\Scripts\ruff check logpulse tests`
 - Frontend: `cd frontend; npm test; npm run typecheck; npm run build`
+- End-to-end: `cd frontend; npm run e2e` (synthetic data; `$env:E2E_REAL="1"` for the real data). Specs in `frontend/e2e/`; data generator `backend/tests/e2e_data.py`
 - Everything: `powershell -ExecutionPolicy Bypass -File scripts\test.ps1`
 - Pipeline: `logpulse ingest all`, `logpulse analyse all`, `logpulse fetch-annotations all`, `logpulse evaluate-templates all`, `logpulse detect all`, `logpulse evaluate-detection all`, `logpulse correlate all`, `logpulse evaluate-correlation all`, `logpulse predict all`, `logpulse evaluate-prediction all`, `logpulse rca all`, `logpulse evaluate-rca all`; ask: `logpulse ask openstack "Why did INC-0003 happen?" --mode offline`
 - Run: `backend\.venv\Scripts\logpulse serve`, then `npm --prefix frontend run dev`
