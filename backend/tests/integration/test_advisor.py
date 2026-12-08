@@ -320,8 +320,8 @@ class FakeGroq:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(json.loads(request.content))
         self.headers.append(dict(request.headers))
-        status, body = self.responses.pop(0)
-        return httpx.Response(status, json=body)
+        status, body, *headers = self.responses.pop(0)
+        return httpx.Response(status, json=body, headers=headers[0] if headers else None)
 
     def http(self) -> httpx.Client:
         return httpx.Client(transport=httpx.MockTransport(self.handler))
@@ -420,12 +420,14 @@ def test_groq_failed_answer_is_repaired_and_bad_arguments_go_back_as_errors(stor
 
 def test_groq_errors_and_missing_key_fall_back_to_offline(stored):
     settings, _ = stored
-    api = FakeGroq((429, {"error": {"message": "Rate limit reached", "type": "tokens"}}))
+    msg = "Rate limit reached for model `m` in organization `org_01abc` service tier `on_demand`"
+    api = FakeGroq((429, {"error": {"message": msg, "type": "tokens"}}))
     a = _ask(_with_groq_key(settings), "Give me a summary", mode="groq", http=api.http())
     assert a.mode == "offline" and a.grounding.passed
     assert a.fallback_reason.startswith(
-        "Groq advisor unavailable (AdvisorError: HTTP 429: Rate limit reached)"
+        "Groq advisor unavailable (AdvisorError: HTTP 429: Rate limit reached for model `m` service tier"
     )
+    assert "org_01abc" not in a.fallback_reason
     b = _ask(settings, "Give me a summary", mode="groq")
     assert b.mode == "offline" and "No Groq API key" in b.fallback_reason
 
@@ -436,3 +438,33 @@ def test_status_reports_groq_as_default_when_only_groq_is_configured(stored):
     st = status(_with_groq_key(stored[0]))
     assert st.groq_configured and not st.claude_configured and st.default_mode == "groq"
     assert st.groq_model == "openai/gpt-oss-120b"
+
+
+def test_groq_waits_out_a_short_rate_limit_and_gives_up_on_a_long_one(stored):
+    from logpulse.advisor.agent import run_provider
+    from logpulse.advisor.openai_compat import OpenAICompatProvider
+    from logpulse.advisor.tools import Toolbox
+
+    settings, top = stored
+    limited = {"error": {"message": "Rate limit reached"}}
+    answer = _choice(
+        {"role": "assistant", "content": "I can't answer that from the stored results: no CPU data."}, "stop"
+    )
+    slept: list[float] = []
+    with db.session(settings.db_path, read_only=True) as con:
+        api = FakeGroq((429, limited, {"retry-after": "2"}), (200, answer))
+        p = OpenAICompatProvider(api.http(), "https://x/v1", "k", "m", "openstack", sleep=slept.append)
+        run = run_provider(p, Toolbox(con, "openstack"), "CPU?", 4)
+        assert run.text.startswith("I can't answer") and slept == [2.5] and len(api.requests) == 2
+
+        api = FakeGroq((429, limited, {"retry-after": "120"}))
+        p = OpenAICompatProvider(api.http(), "https://x/v1", "k", "m", "openstack", sleep=slept.append)
+        with pytest.raises(Exception, match="HTTP 429"):
+            run_provider(p, Toolbox(con, "openstack"), "CPU?", 4)
+        assert slept == [2.5] and len(api.requests) == 1
+
+
+def test_groq_text_is_normalised_to_ascii_dates_and_citation_brackets():
+    from logpulse.advisor.openai_compat import normalise
+
+    assert normalise("from 2017‑05‑14 【incident:INC-0003】") == "from 2017-05-14 [incident:INC-0003]"

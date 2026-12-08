@@ -336,7 +336,7 @@ also covers `risk/` and `recovery/`.
 
 ## Groq advisor mode (measured 2026-12-08, `feature/groq-advisor`)
 - The advisor graph now takes a provider: `ClaudeProvider` (unchanged requests; all Claude tests still pass) or `OpenAICompatProvider` (Groq, `openai/gpt-oss-120b`, plain httpx). Mocked-transport tests: Groq runs tools and answers grounded (bearer key, system message first, 8 function tools, tool results as `role: tool` with the call id, provider extras such as `reasoning` not echoed back); arguments that are not JSON go back as a tool error; a failed answer is repaired once; HTTP 429 and a missing key fall back to offline with the reason; `auto` picks Groq when only Groq is configured.
-- Not yet run against the live Groq API (no key on this machine yet).
+- Live run (`run_advisor_eval.py groq quick`, 18 questions, both datasets, free tier, 45 s pacing): 18/18 as expected (in-scope questions answered, out-of-scope ones declined), 17/18 answered by Groq (one fell back to offline on the rate limit), 8 rewritten once by the grounding repair. Grounding passed on 11/18: the 7 failures were the model writing dates with non-breaking hyphens (`2017‑05‑14`) and citations in `【】` brackets, so the check could not match them. Fixed afterwards by normalising those characters to ASCII in `openai_compat.normalise` (unit-tested); the live evaluation has not been rerun since the fix. Results: `research/advisor_eval/results_groq_quick.json`.
 
 ## Running the tests
 ```powershell
@@ -376,3 +376,4 @@ Or run each part on its own:
 | 2026-12-08 (time to clear, timeline and replay, local, `feature/chethan-features`) | 256 passed, 2 skipped (raw data not in the worktree), 0 failed; ruff clean. Offline advisor evaluation: 52/52 as expected and grounded | – | 47 passed; typecheck clean; Playwright 33 passed and 6 skipped (synthetic) and 39 passed on the real data (33 + 6 demo rehearsal) | Vite production build OK |
 | 2026-12-08 (LangGraph agents and advisor graph, local, `feature/langgraph-agents`) | 269 passed, 0 failed (real-data tests included); ruff clean. Offline advisor evaluation 52/52 | 96 % of `logpulse` | 50 passed; typecheck clean; Playwright 35 passed and 6 skipped (synthetic) and 41 passed on the real data | Vite production build OK |
 | 2026-12-08 (Groq advisor mode, local, `feature/groq-advisor`) | 273 passed, 0 failed (real-data tests included); ruff clean | 96 % of `logpulse` | 51 passed; typecheck clean | Vite production build OK |
+| 2026-12-08 (Groq live run and premium UI, local) | advisor tests 23 passed; ruff clean | – | 52 passed; typecheck clean; Playwright 33 passed and 6 skipped (synthetic) | – |

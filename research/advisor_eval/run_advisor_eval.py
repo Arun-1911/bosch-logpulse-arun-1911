@@ -8,8 +8,8 @@ For each dataset every question is asked once. An answer is scored on what can b
 Correctness of the prose is not scored here; the grounding check tests provenance, not truth.
 
 Usage (from the repository root):
-    backend\\.venv\\Scripts\\python research\\advisor_eval\\run_advisor_eval.py [offline|claude|groq]
-Writes research/advisor_eval/results_<mode>.json and prints a markdown summary.
+    backend\\.venv\\Scripts\\python research\\advisor_eval\\run_advisor_eval.py [offline|claude|groq] [quick]
+Writes research/advisor_eval/results_<mode>[_quick].json and prints a markdown summary.
 """
 
 import json
@@ -55,16 +55,23 @@ QUESTIONS = [
 ]
 
 
-def run(mode: str) -> dict:
+# Quick set for rate-limited free tiers: every third question (declared before any model run).
+QUICK = QUESTIONS[::3]
+
+
+def run(mode: str, quick: bool = False, pause_s: float = 0.0) -> dict:
+    import time
+
     settings = get_settings()
-    out: dict = {"mode": mode, "datasets": {}}
+    out: dict = {"mode": mode, "quick": quick, "datasets": {}}
     with db.session(settings.db_path, read_only=True) as con:
         for ds in ("openstack", "bgl"):
             incs = [r[0] for r in con.execute(
                 "SELECT incident_id FROM incidents WHERE dataset_id = ? ORDER BY incident_id LIMIT 3", [ds]
             ).fetchall()]
             rows = []
-            for category, template, expected in QUESTIONS:
+            for category, template, expected in QUICK if quick else QUESTIONS:
+                time.sleep(pause_s)
                 q = template.format(inc0=incs[0], inc1=incs[1], inc2=incs[2], other=OTHER[ds])
                 a = ask(con, settings, ds, q, mode=mode)
                 got = "refuse" if a.refused else "answer"
@@ -141,8 +148,10 @@ if __name__ == "__main__":
             sys.exit("No Claude credentials: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) first.")
     if mode == "groq" and get_settings().groq_api_key is None:
         sys.exit("No Groq key: set GROQ_API_KEY in .env first.")
-    result = run(mode)
-    path = Path(__file__).with_name(f"results_{mode}.json")
+    quick = "quick" in sys.argv[2:]
+    # Groq's free tier allows 8,000 tokens a minute; pausing between questions keeps most under it
+    result = run(mode, quick=quick, pause_s=45.0 if mode == "groq" else 0.0)
+    path = Path(__file__).with_name(f"results_{mode}{'_quick' if quick else ''}.json")
     path.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(summary(result))
     print(f"\nWrote {path}")

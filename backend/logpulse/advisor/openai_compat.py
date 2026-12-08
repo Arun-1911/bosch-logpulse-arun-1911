@@ -8,6 +8,9 @@ Same graph, tools, rules and grounding check as Claude (``agent.py``); only the 
 from __future__ import annotations
 
 import json
+import re
+import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -15,6 +18,8 @@ import httpx
 from logpulse.advisor.agent import AdvisorError, Call, Step, system_prompt, tool_schemas
 
 MAX_COMPLETION_TOKENS = 4_096
+MAX_RATE_WAIT_S = 60.0  # wait out a rate limit this short (Groq says how long), else fall back
+RATE_RETRIES = 2
 
 
 def openai_tools() -> list[dict]:
@@ -30,7 +35,16 @@ def openai_tools() -> list[dict]:
 class OpenAICompatProvider:
     name = "groq"
 
-    def __init__(self, http: httpx.Client, base_url: str, api_key: str, model: str, dataset_id: str):
+    def __init__(
+        self,
+        http: httpx.Client,
+        base_url: str,
+        api_key: str,
+        model: str,
+        dataset_id: str,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        self.sleep = sleep
         self.http, self.url, self.model = http, base_url.rstrip("/") + "/chat/completions", model
         self.headers = {"Authorization": f"Bearer {api_key}"}
         self.system, self.tools = system_prompt(dataset_id), openai_tools()
@@ -47,10 +61,15 @@ class OpenAICompatProvider:
             "temperature": 0,
             "max_completion_tokens": MAX_COMPLETION_TOKENS,
         }
-        try:
-            r = self.http.post(self.url, json=body, headers=self.headers)
-        except httpx.HTTPError as exc:
-            raise AdvisorError(f"{type(exc).__name__}: {exc}") from exc
+        for attempt in range(RATE_RETRIES + 1):
+            try:
+                r = self.http.post(self.url, json=body, headers=self.headers)
+            except httpx.HTTPError as exc:
+                raise AdvisorError(f"{type(exc).__name__}: {exc}") from exc
+            wait = _retry_after(r) if r.status_code == 429 else None
+            if wait is None or wait > MAX_RATE_WAIT_S or attempt == RATE_RETRIES:
+                break
+            self.sleep(wait + 0.5)
         if r.status_code != 200:
             raise AdvisorError(f"HTTP {r.status_code}: {_error_text(r)}")
         data = r.json()
@@ -67,7 +86,7 @@ class OpenAICompatProvider:
             # echo back only role, content and tool_calls, not provider extras such as reasoning text
             assistant = {"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls_raw}
             return Step("tools", model, [assistant], calls)
-        answer = (msg.get("content") or "").strip()
+        answer = normalise((msg.get("content") or "").strip())
         return Step("answer", model, [{"role": "assistant", "content": answer}], answer=answer)
 
     def tool_results(self, results: list[tuple[Call, str, bool]]) -> list[dict]:
@@ -88,9 +107,27 @@ def _args(raw: Any) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def _retry_after(r: httpx.Response) -> float | None:
+    """Seconds the server asks us to wait (Retry-After header), if it says."""
+    try:
+        return float(r.headers["retry-after"])
+    except (KeyError, ValueError):
+        return None
+
+
 def _error_text(r: httpx.Response) -> str:
     try:
         err = r.json().get("error", {})
-        return str(err.get("message") or err)[:200]
+        text = str(err.get("message") or err)
     except ValueError:
-        return r.text[:200]
+        text = r.text
+    return re.sub(r"\s+in organization `?[\w-]+`?", "", text)[:200]  # account ids are not shown in the UI
+
+
+# gpt-oss writes dates with non-breaking hyphens (2017‑05‑14) and citations in CJK brackets;
+# map them to ASCII so the stored values and [kind:id] markers match what the tools returned.
+_ASCII = str.maketrans({"‐": "-", "‑": "-", "‒": "-", "–": "-", "【": "[", "】": "]"})
+
+
+def normalise(text: str) -> str:
+    return text.translate(_ASCII)
