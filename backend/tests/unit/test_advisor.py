@@ -66,6 +66,8 @@ def test_cited_ids_keep_order_and_dedupe():
     [
         ("What is the CPU usage?", "openstack", "unsupported_metric"),
         ("memory utilisation on the nodes", "bgl", "unsupported_metric"),
+        ("How much memory did the servers use?", "bgl", "unsupported_metric"),
+        ("How much RAM is free?", "openstack", "unsupported_metric"),
         ("How does this compare to BGL?", "openstack", "other_dataset"),
         ("Is OpenStack worse?", "bgl", "other_dataset"),
         ("Why did inc-3 happen?", "openstack", "incident"),

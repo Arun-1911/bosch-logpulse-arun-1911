@@ -377,6 +377,21 @@ class UnlabelledFinding(_Model):
     count: int
 
 
+class FalsePositive(_Model):
+    """A stored alert on a labelled unit that is not labelled positive (labelled segments only)."""
+
+    detector: str
+    segment: str
+    unit_id: str
+    detected_at: datetime | None
+    title: str
+    summary: str
+    templates: list[str] = Field(default_factory=list, description="template ids the alert cites")
+    adjacent_to_positive: bool | None = Field(
+        default=None, description="window units: the bin before or after is labelled positive"
+    )
+
+
 class DetectionEvaluation(_Model):
     dataset_id: str
     generated_at: datetime
@@ -387,6 +402,9 @@ class DetectionEvaluation(_Model):
     scores: list[DetectorScore]
     labelled_units: list[LabelledUnit]
     unlabelled_findings: list[UnlabelledFinding]
+    false_positives: list[FalsePositive] = Field(
+        default_factory=list, description="P1 alerts of label-free detectors on units not labelled positive"
+    )
     notes: list[str]
 
 

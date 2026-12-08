@@ -21,7 +21,7 @@
 | 4b | AI advisor (tool-using agent plus offline mode) | `feature/ai-advisor` | Answers cite stored evidence; refuses unsupported claims | ✅ 2026-12-08 (Claude mode tested against a mocked API only; no key on the dev machine) |
 | 4c | Dashboard views for every capability | `feature/dashboard` | All views on real API data, with loading, error and empty states | ✅ 2026-12-08 (views were built phase by phase; closed on `feature/hardening`: Overview pipeline summary added, every view checked by Playwright on both real datasets) |
 | 5 | Integration, end-to-end tests, clean-clone reproducibility | `feature/hardening` | Playwright end-to-end green; README steps verified from scratch | ✅ 2026-12-08 (32 Playwright tests green on synthetic data in CI and on the real data; README setup run from a fresh GitHub clone reproduced every recorded headline number) |
-| 6 | Final evaluation and demo script | `feature/final-eval` | FINAL_EVALUATION.md complete with measured results | ⏳ |
+| 6 | Final evaluation and demo script | `feature/final-eval` | FINAL_EVALUATION.md complete with measured results | ✅ 2026-12-08 (all metrics rerun from stored results; false-positive analysis and advisor evaluation added; demo script rehearsed by an automated test on the real data) |
 | opt | Hadoop root-cause validation (only once everything above is done) | `feature/hadoop` | Fault-class accuracy reported | optional |
 
 ## Feature checklist (mandatory requirements)

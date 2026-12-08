@@ -4,7 +4,7 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: Phase 4b (AI advisor) complete.**
+> **Project status: all planned phases (1–6) complete; the optional Hadoop validation is not started.**
 > **Working now:**
 > - Verified dataset acquisition
 > - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
@@ -23,7 +23,9 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 >
 > **Phase 5 (hardening):** Playwright end-to-end tests over every view on both datasets, in CI on synthetic data and locally on the real data; the README setup verified from a clean clone.
 >
-> **Next:** the final evaluation and demo script (Phase 6). The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Phase 6 (final evaluation):** [docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md) has every measured result, where LogPulse beats or trails simple baselines, a false-positive analysis and an advisor evaluation; [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is a 12-minute demo rehearsed by an automated test.
+>
+> **Optional next:** Hadoop root-cause validation. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -146,20 +148,14 @@ This runs ruff, pytest with coverage, the TypeScript typecheck, Vitest and a pro
 npx --prefix frontend playwright install chromium
 ```
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts	est.ps1 -E2E
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1 -E2E
 ```
 By default they generate a small synthetic data set for both datasets (about 15 s), so no download is needed; add `-Real` to run the same tests on the data installed by the setup script. The advisor runs offline in these tests, so they never call a paid API.
 
 The strategy and recorded results are in [docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md).
 
 ## Demonstration
-The demo script will be written in Phase 6 ([docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md)). What can be shown today:
-- the overview: backend health and, per dataset, what every pipeline stage stored
-- dataset availability and ingestion statistics
-- the Explore view: volume over time, distributions, sessions, gaps, templates with evidence events, template accuracy
-- Anomalies, Incidents (evidence graph), Prediction & risk, Root cause and Recommendations, each with its evaluation against the labels
-- the AI advisor: ask "Why did INC-0003 happen?" and follow a citation chip to the incident
-- `/docs` for the API
+Follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) (about 12 minutes): overview, data and template accuracy, anomaly detection and its false positives, incident INC-0003 and its evidence graph, root cause (including the collection gap in INC-0008 and BGL's below-baseline result), prediction and risk (including BGL's lack of skill), and the AI advisor's cited and refused answers. Every number in it is checked on the real data by `frontend/e2e/demo.spec.ts` (`scripts\test.ps1 -E2E -Real`). The results behind it are in [docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md).
 
 ## Repository layout
 ```

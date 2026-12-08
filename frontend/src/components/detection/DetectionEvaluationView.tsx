@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../api/client";
-import type { DetectorScore, DetectorSummary } from "../../api/types";
+import type { DetectorScore, DetectorSummary, FalsePositive } from "../../api/types";
 import { fmtDetector, fmtDuration, fmtRate, fmtTs } from "../../lib/format";
 import { EmptyState, ErrorState, Loading } from "../StateViews";
 
@@ -197,6 +197,7 @@ export function DetectionEvaluationView({
           </table>
         </div>
       )}
+      {ev.false_positives.length > 0 && <FalsePositives items={ev.false_positives} />}
       {ev.unlabelled_findings.length > 0 && (
         <div className="overflow-x-auto">
           <h3 className="text-sm font-medium text-slate-800">
@@ -234,5 +235,49 @@ export function DetectionEvaluationView({
         {ev.template_config_hash} · evaluated {fmtTs(ev.generated_at)}
       </p>
     </div>
+  );
+}
+
+/** Alerts on units the labels call normal, listed so each can be read; nothing here is hidden or tuned away. */
+function FalsePositives({ items }: { items: FalsePositive[] }) {
+  const windows = items.filter((f) => f.adjacent_to_positive !== null);
+  const adjacent = windows.filter((f) => f.adjacent_to_positive).length;
+  const byDetector = new Map<string, number>();
+  for (const f of items) byDetector.set(f.detector, (byDetector.get(f.detector) ?? 0) + 1);
+  return (
+    <details className="text-xs" data-testid="false-positives">
+      <summary className="cursor-pointer text-sm font-medium text-slate-800">
+        False positives against the labels ({items.length}:{" "}
+        {[...byDetector].map(([d, n]) => `${fmtDetector(d)} ${n}`).join(", ")})
+      </summary>
+      {windows.length > 0 && (
+        <p className="mt-1 text-slate-600">
+          {adjacent} of {windows.length} are in the hour right before or after a labelled alert hour.
+        </p>
+      )}
+      <div className="mt-2 max-h-80 overflow-auto">
+        <table className="w-full text-left">
+          <thead className="text-slate-500">
+            <tr>
+              <th className="py-1 pr-2 font-medium">Detector</th>
+              <th className="py-1 pr-2 font-medium">Unit</th>
+              <th className="py-1 font-medium">What it flagged</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((f) => (
+              <tr key={`${f.detector}-${f.unit_id}`} className="border-t border-slate-100 align-top">
+                <td className="py-1 pr-2 whitespace-nowrap">{fmtDetector(f.detector)}</td>
+                <td className="py-1 pr-2 font-mono text-[11px] whitespace-nowrap">
+                  {f.unit_id.length > 19 ? f.unit_id.slice(0, 8) : f.unit_id.replace("T", " ")}
+                  {f.adjacent_to_positive && <span className="block text-amber-700">next to an alert hour</span>}
+                </td>
+                <td className="py-1">{f.summary}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }

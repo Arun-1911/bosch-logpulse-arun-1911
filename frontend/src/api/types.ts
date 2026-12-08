@@ -296,6 +296,17 @@ export interface UnlabelledFinding {
   count: number;
 }
 
+export interface FalsePositive {
+  detector: string;
+  segment: string;
+  unit_id: string;
+  detected_at: string | null;
+  title: string;
+  summary: string;
+  templates: string[];
+  adjacent_to_positive: boolean | null;
+}
+
 export interface DetectionEvaluation {
   dataset_id: string;
   generated_at: string;
@@ -306,6 +317,7 @@ export interface DetectionEvaluation {
   scores: DetectorScore[];
   labelled_units: LabelledUnit[];
   unlabelled_findings: UnlabelledFinding[];
+  false_positives: FalsePositive[];
   notes: string[];
 }
 

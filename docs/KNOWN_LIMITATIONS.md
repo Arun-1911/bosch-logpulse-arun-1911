@@ -61,6 +61,7 @@ This list is kept current as the project progresses.
 - **Claude mode has not been run against the live API.** The development machine has no Anthropic credentials. The loop is tested with the real SDK over a mocked HTTP transport (request shape, tool round trips, refusals, errors), so request serialisation is checked, but answer quality with the real model is unmeasured. Without credentials the advisor answers offline and says so.
 - **The grounding check tests grounding, not truth.** It confirms that cited ids were returned by a tool and that numbers appear in a tool result (allowing rounding, percentages and s → min/h/day conversion). A sentence can still misread a correct number, and numbers 0 and 1, times of day and ranges joined to words are not checked. Failed checks are shown, not hidden.
 - **Offline mode understands a fixed set of question types** by keyword (summary, incidents, one incident, root causes, recommendations, risk, probability, anomalies, templates in quotes, accuracy) and refuses the rest. It does not paraphrase or combine questions.
+- **The advisor evaluation's question set was written by the router's author** (`research/advisor_eval`), so its 48/48 is an upper bound; an independent set would be fairer. Claude mode is not evaluated.
 - **One question at a time.** There is no conversation memory; a follow-up such as "why?" needs the incident named again.
 - **Claude may be slower and costs money per question** (several tool round trips on `claude-opus-5-5`); the tool list and system prompt are cached per dataset to reduce cost.
 
