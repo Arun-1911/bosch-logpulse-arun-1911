@@ -203,3 +203,4 @@ Or run each part on its own:
 | 2026-12-07 (Phase 4a, local) | 170 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 40 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 4a) | Run 47890303049 on `develop` (and 47890302282 on `feature/rca`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-08 (Phase 4b, local) | 210 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 43 passed; typecheck clean | Vite production build OK |
+| 2026-12-08 (GitHub CI, Phase 4b) | Run 47985243940 on `develop` (and 47985244305 on `feature/ai-advisor`): backend and frontend jobs green. Real-data tests skip in CI; no Anthropic credentials in CI, so the Claude path runs only over the mocked transport. | – | – | – |
