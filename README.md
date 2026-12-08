@@ -87,6 +87,8 @@ The setup script:
 4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL), then runs and evaluates the anomaly detectors and the correlation (`detect all`, `evaluate-detection all`, `correlate all`, `evaluate-correlation all`, `predict all`, `evaluate-prediction all`, `rca all`, `evaluate-rca all`, a few seconds each except BGL prediction at about 20 s).
 5. Downloads the 2k template annotations from GitHub and scores template accuracy.
 
+A first run took 27 minutes on the development machine, mostly package installs and the download (verified from a fresh clone on 2026-12-08, with every recorded result reproduced).
+
 **If Zenodo is slow:** downloads resume automatically. You can also download the archive yourself and point the tool at it; it is still checksum-verified:
 ```powershell
 backend\.venv\Scripts\logpulse fetch openstack --archive C:\path\to\OpenStack.tar.gz
