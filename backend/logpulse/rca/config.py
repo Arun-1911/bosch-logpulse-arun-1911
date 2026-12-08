@@ -22,6 +22,9 @@ class RcaConfig:
     gap_s: float = 600.0  # a phase containing a silence this long (no line from any service) is a gap
     example_events: int = 3
     recommendations_per_incident: int = 3  # from the top supported hypotheses
+    # BGL rack incidents: first-failure family over this many biggest threads (Meghna Mandawra's Agent 5)
+    bgl_threads: int = 5
+    bgl_categories: str = "earliest cause; memory_cpu before the first symptom"
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -34,6 +37,12 @@ class RcaConfig:
 DEFAULT = RcaConfig()
 
 NOTES = {
+    "first_failure": "BGL rack incidents only. The incident's suspicious error lines (not routine) on its "
+    "racks are grouped by template; among the 5 biggest, each goes into a message family by a declared "
+    "pattern table (Meghna Mandawra's Agent 5). The family whose first line came earliest is first, "
+    "unless a memory/CPU line came before the first job-abort, I/O-comm or kernel-crash line. She chose both "
+    "rules on her training period, graded against labels; they are used unchanged. Ranked first, without a "
+    "p-value; support is moderate when a known cause family matched, weak for dumps or unknown lines.",
     "p_value": "Upper tail of the incident-window count given the template's mean and variance in "
     "earlier bins "
     "(negative binomial when overdispersed, else Poisson; the burst detector's test), "

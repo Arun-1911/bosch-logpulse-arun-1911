@@ -55,7 +55,8 @@ export default defineConfig({
       },
     },
     {
-      command: `npm run dev -- --host 127.0.0.1 --port ${webPort} --strictPort`,
+      // --bypass-lock: a developer's own dev server (port 5173) may be running; this one has its own port.
+      command: `npm run dev -- --host 127.0.0.1 --port ${webPort} --strictPort --bypass-lock`,
       url: `http://127.0.0.1:${webPort}`,
       timeout: 60_000,
       reuseExistingServer: false,

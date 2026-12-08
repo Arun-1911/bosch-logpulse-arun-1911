@@ -15,6 +15,7 @@ export const KIND_LABEL: Record<HypothesisKind, string> = {
   new_template: "New template",
   contention: "Concurrent builds",
   sequence_deviation: "Unseen path",
+  first_failure: "First failure",
 };
 
 /** Support is graded evidence strength, shown with its word (never colour alone). */

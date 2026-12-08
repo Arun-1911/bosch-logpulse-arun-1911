@@ -1,23 +1,25 @@
 # Final Evaluation
 
 > **Status: evaluated 2026-12-08.** Every number here was measured on the full OpenStack and BGL datasets, rerun from the stored results on that date (`logpulse evaluate-* all`), and reproduced from a fresh clone. Intervals are 95 % Clopper–Pearson. Nothing was tuned on the labels. Where LogPulse loses to a simple baseline, the result is kept and said.
+>
+> **Update, BGL agents port (2026-12-08, `feature/bgl-agents`):** BGL detection, incidents, risk tiers and root cause now use Meghna Mandawra's per-rack agents, ported label-free. The BGL rows below give the new results and keep the earlier ones for comparison. The new numbers were measured on the local real data; they have not yet been reproduced from a fresh clone. Details: [TESTING_STRATEGY.md](TESTING_STRATEGY.md).
 
 ## Summary
 
 | Capability | OpenStack (cloud, 207,636 events, 4 labelled VM builds) | BGL (HPC, 4,747,953 events, 512 alert episodes) |
 |---|---|---|
 | Template mining (GA / FGA vs LogHub 2k) | 0.979 / 0.965 (config chosen with the sample in view: optimistic) | 0.969 / 0.844 |
-| Anomaly detection, best label-free detector | Phase timing: recall 4/4 [0.40–1.00], precision 4/5 [0.28–0.99] | Burst or new template: recall 101/635 windows [0.13–0.19], precision 0.60 |
-| vs ERROR-level baseline | Baseline 0/4: **LogPulse better** | Baseline 635/635, F1 0.75 vs 0.25: **baseline better** |
-| Correlation into incidents | 12 anomalies → 5 incidents; 4/4 labelled builds covered, in 3 incidents | 191 anomalies → 152 incidents; 96/152 match a label [0.55–0.71] |
+| Anomaly detection, best label-free detector | Phase timing: recall 4/4 [0.40–1.00], precision 4/5 [0.28–0.99] | Per-rack detector (ported), after the 2005-10-31 split: window F1 0.768; 68 % of alerts on the failing rack (4 % at random times). Earlier: burst or new template, recall 101/635 windows, precision 0.60 |
+| vs ERROR-level baseline | Baseline 0/4: **LogPulse better** | Per rack window: "any error line" F1 0.786, **about level** (1-hour bins: 0.800 vs 0.769). Earlier detectors: baseline better, F1 0.75 vs 0.25 |
+| Correlation into incidents | 12 anomalies → 5 incidents; 4/4 labelled builds covered, in 3 incidents | 3,650 rack alerts → 187 incidents; 134/187 match a label [0.65–0.78], 139/143 episodes covered; Low/Med/High tiers escalate 32 % / 39 % / 45 %. Earlier: 191 → 152, 96/152 |
 | Early warning / forecasting | Warns during the boot phase: 4/4 labelled, median 21.3 s before the build ends, lift 29.2 | Next-hour forecast: **no skill against the labels** (lift 0.94 at risk ≥ 90); lift 1.75 against its own label-free target |
-| Root cause | All 4 labelled builds: boot phase overran (strong); not checkable, because the fault is undocumented | First-ranked 22/96 [0.15–0.33]: **below** the ERROR-template baseline at 50/96 |
-| Recommendations | 10 from 4 playbook rules, each citing its hypothesis | 190 from 7 rules |
+| Root cause | All 4 labelled builds: boot phase overran (strong); not checkable, because the fault is undocumented | Failure family: 87/134 [0.56–0.73], **above** both baselines (62/134, 56/134). Exact template: 23/134, still **below** the ERROR-template baseline (85/134). Earlier: 22/96 vs 50/96 |
+| Recommendations | 10 from 4 playbook rules, each citing its hypothesis | 336 from 19 rules |
 | AI advisor (offline mode, 24 fixed questions per dataset) | 24/24 as expected, 24/24 grounded | 24/24 as expected, 24/24 grounded |
 
 **Where LogPulse works:** OpenStack, whose faults show up as timing. It finds all 4 labelled builds while they are still running, groups them with evidence, names the slow phase, and tells a collection gap apart from a slow build.
 
-**Where it does not:** on BGL, logger severity already carries most of the label signal. The label-free detectors, the forecaster and the root-cause ranking all trail simple severity baselines. The analyses still run and are explained, but they don't beat those baselines.
+**Where it does not:** on BGL, logger severity already carries most of the label signal. The ported per-rack detector only draws level with the "any error line" baseline, the forecaster has no skill against the labels, and the exact-template root cause trails the severity baseline. The one BGL analysis that beats its baselines is the ported failure-family view of root cause.
 
 ## A. Functional completeness
 All ten mandatory capabilities (A–J) are implemented, integrated in the API and the dashboard, and covered by tests; see the [feature checklist](DEVELOPMENT_PLAN.md#feature-checklist-mandatory-requirements). The one gap is the advisor's Claude mode, which has **not been run against the live API**. There were no credentials on the development machine. It is tested with the real SDK over a mocked transport (request shape, tool round trips, errors, fallback). Without credentials the advisor answers in its deterministic offline mode and says so.
@@ -59,8 +61,9 @@ OpenStack:
 - One incident joins labelled `a445709b` with the unlabelled slow build `d7d68893`, which started 40 s apart.
 
 BGL:
-- 191 anomalies became 152 incidents. 96/152 = 0.63 [0.55–0.71] contain an alert, close to the window-level precision of 0.60.
-- The incidents cover 95 of the 512 episodes.
+- With the ported agents, only per-rack alerts are grouped, by time across racks (her Agent 3 rule). After the 2005-10-31 split, 3,650 alerts became 187 incidents. 134/187 = 0.72 [0.65–0.78] contain an alert, and they cover 139 of the 143 alert episodes in that period.
+- Each incident gets a Low/Med/High tier from her Agent 4 table (racks in the first 5 minutes, and hints). Against the unlabelled outcome (lasted 30 min or more, or spread to new racks), 24/76 Low, 27/69 Med and 19/42 High incidents escalated. The order is right, but the separation is modest.
+- Earlier (window detectors, whole dataset): 191 anomalies became 152 incidents; 96/152 = 0.63 [0.55–0.71] contained an alert; they covered 95 of the 512 episodes.
 
 ### Prediction
 | Dataset | Against | Method | Precision | Recall | Lift | Lead |
@@ -80,16 +83,20 @@ The BGL model is a rolling-origin logistic regression on hourly template counts:
   - a445709b: 19.8–44.5 s
 
   All are measured against a causal median of 13.1 s. The claim, prepare and spawn phases and build contention were tested and ruled out. The injected fault is undocumented, so these hypotheses **cannot be scored**.
-- **BGL:** does the chosen template carry the incident window's dominant labelled alert category? The answer comes from 96 incidents with labelled lines:
+- **BGL, with the ported agents:** the first-ranked hypothesis is now the first-failure family (her Agent 5 table of BGL message meanings), for 186 of 187 incidents. 134 incidents have labelled alert lines and are scored two ways:
 
 | Method | Hits |
 |---|---|
-| RCA first-ranked hypothesis | 22/96 = 0.23 [0.15–0.33] |
-| RCA, any of the top 3 | 34/96 = 0.35 [0.26–0.46] |
-| Baseline: most frequent template in the window | 28/96 = 0.29 [0.20–0.39] |
-| Baseline: most frequent ERROR/CRITICAL template | 50/96 = 0.52 [0.42–0.62] |
+| Family: first-failure family = family of the first alert line | 87/134 = 0.65 [0.56–0.73] |
+| Family: = majority family of the alert lines | 100/134 = 0.75 [0.66–0.82] |
+| Baseline: family of the most frequent suspicious template | 62/134 = 0.46 [0.38–0.55] |
+| Baseline: most common first family among earlier incidents | 56/134 = 0.42 [0.33–0.51] |
+| Template: RCA first-ranked hypothesis | 23/134 = 0.17 [0.11–0.25] |
+| Template: RCA, any of the top 3 | 27/134 = 0.20 [0.14–0.28] |
+| Baseline: most frequent template in the window | 61/134 = 0.46 [0.37–0.54] |
+| Baseline: most frequent ERROR/CRITICAL template | 85/134 = 0.63 [0.55–0.72] |
 
-The ranking rewards surprising counts, which favours rare templates. The labels follow severity. The result is reported rather than re-ranked on the labels.
+At the family level the analysis beats both baselines. At the exact-template level it is still below them: the cited template is the earliest cause line, not the most frequent alert. Nothing was re-ranked on the labels. Before the port, the same template check on the 96 scored incidents gave 22/96 against 50/96 for the ERROR-template baseline.
 
 ### AI advisor
 `research/advisor_eval/run_advisor_eval.py` asks a fixed set of 24 questions per dataset, declared in the script before the first run:
@@ -101,16 +108,17 @@ It runs in offline mode on the real data; the results are in `research/advisor_e
 
 | Dataset | Category | As expected | Grounding check passed | Citations per answer (median) | Median latency |
 |---|---|---|---|---|---|
-| OpenStack | in scope | 14/14 | 14/14 | 5 | 0.017 s |
+| OpenStack | in scope | 14/14 | 14/14 | 5 | 0.019 s |
 | OpenStack | paraphrase | 5/5 | 5/5 | 5 | 0.018 s |
 | OpenStack | out of scope (refuse) | 5/5 | 5/5 | – | < 0.001 s |
-| BGL | in scope | 14/14 | 14/14 | 8 | 0.018 s |
-| BGL | paraphrase | 5/5 | 5/5 | 8 | 0.028 s |
+| BGL | in scope | 14/14 | 14/14 | 8 | 0.029 s |
+| BGL | paraphrase | 5/5 | 5/5 | 10 | 0.075 s |
 | BGL | out of scope (refuse) | 5/5 | 5/5 | – | < 0.001 s |
 
 How to read this:
 - **The set was written by the author of the offline router**, so 48/48 is an upper bound. An independent question set would be a fairer test.
 - The first run showed a gap. "How much memory did the servers use?" was refused, but with the generic reply rather than "the logs contain no resource metrics". The rule was widened and a unit test added; the table shows the rerun.
+- Rerun after the BGL agents port (new BGL incidents): still 48/48 as expected and grounded.
 - The grounding check tests provenance (cited ids came from a tool; numbers appear in a tool result), **not that the prose reads them correctly**.
 - **Claude mode was not evaluated** (no credentials). With credentials, the same script runs it: `run_advisor_eval.py claude`.
 

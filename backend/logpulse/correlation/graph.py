@@ -93,7 +93,9 @@ def build_graph(
                 en = g.node("event", str(seq), _short(msg, 48), f"{ts} {_short(msg, 300)}")
                 g.edge(an, en, "evidenced_by")
     for lk in links:
-        g.edge(
-            f"anomaly:{lk.source}", f"anomaly:{lk.target}", "correlated_with", basis=lk.basis, note=lk.note
-        )
+        src, dst = f"anomaly:{lk.source}", f"anomaly:{lk.target}"
+        if src in g.nodes and dst in g.nodes:  # a truncated graph may have dropped either end
+            g.edge(src, dst, "correlated_with", basis=lk.basis, note=lk.note)
+        else:
+            g.truncated = True
     return EvidenceGraph(nodes=list(g.nodes.values()), edges=g.edges, truncated=g.truncated, caveat=CAVEAT)
