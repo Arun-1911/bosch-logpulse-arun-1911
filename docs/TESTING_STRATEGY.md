@@ -10,7 +10,7 @@
 | Integration | pytest (`-m integration`) | `backend/tests/integration` | Filesystem, HTTP (mocked with `httpx.MockTransport`), DuckDB, FastAPI `TestClient` |
 | Dataset | pytest (`-m dataset`) | `backend/tests/dataset` | Runs against the real downloaded data; skipped automatically when `data/raw` is missing |
 | Frontend | Vitest + Testing Library | `frontend/src/**/*.test.tsx` | Rendering, loading, error and empty states, with API responses mocked at `fetch` |
-| End-to-end | Playwright | `frontend/e2e` (Phase 5) | Real backend and real data through the browser |
+| End-to-end | Playwright 1.65 (Chromium) | `frontend/e2e` | Real FastAPI backend and Vite dev server through the browser. By default on generated synthetic data for both datasets (`backend/tests/e2e_data.py`, every pipeline stage), which is what CI runs; `E2E_REAL=1` runs the same specs on the installed real data. Assertions are about structure and links, not exact numbers. The advisor is forced offline |
 | Static | ruff, `tsc --noEmit` | – | Lint and type checks |
 | Model evaluation | `logpulse evaluate` (Phase 3) | – | Precision, recall and F1 with confidence intervals; false-alarm rate; lead time; causal protocol P1 and secondary P2 |
 
@@ -79,6 +79,11 @@
 | Advisor answers cite only items a tool returned, and numbers come from tool results | `test_offline_answers_are_grounded_and_cite_real_items` (10 question types), `test_invented_citation_and_number_are_flagged`, grounding unit tests (rounding, %, units, ranges, ids not read as numbers) | ✅ Phase 4b |
 | Claude loop request shape, tool round trips, errors and fallback | Real SDK over `httpx2.MockTransport`: strict tools, effort, server-side fallback beta, `is_error` tool results, refusal stop reason, 401 → offline fallback | ✅ Phase 4b (not run against the live API) |
 | Advisor never reads labels | Label-leakage test covers the `advisor` package | ✅ Phase 4b |
+| Every view renders both datasets from the API with no error, no unresolved loading state, no console error and no 5xx | `e2e/dashboard.spec.ts` (7 views × 2 datasets) | ✅ Phase 5 |
+| Overview links each stage to its view; stage not yet run names its command | `e2e/dashboard.spec.ts`, `OverviewPage.test.tsx` | ✅ Phase 5 |
+| Evidence graph draws, and its table view lists the edges | `an incident opens its evidence graph` (found an empty-table bug that unit tests could not, since Cytoscape does not render in jsdom; fixed) | ✅ Phase 5 |
+| Advisor in the browser: grounded answer, citation chip opens the cited incident, refusal shown as declined | `e2e/advisor.spec.ts` | ✅ Phase 5 |
+| No view scrolls sideways at phone width (375 px); unknown route shows not-found | `e2e/layout.spec.ts` | ✅ Phase 5 |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
 Grouping accuracy (GA) and F1 grouping accuracy (FGA) against the LogHub 2k annotations. Results are identical for the original and the corrected annotation sets, and for the isolated 2k run and the full-run ids on the same lines. All 2,000 annotated lines of each dataset matched a stored event on timestamp + message.
@@ -204,3 +209,6 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 4a) | Run 47890303049 on `develop` (and 47890302282 on `feature/rca`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-08 (Phase 4b, local) | 210 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 43 passed; typecheck clean | Vite production build OK |
 | 2026-12-08 (GitHub CI, Phase 4b) | Run 47985243940 on `develop` (and 47985244305 on `feature/ai-advisor`): backend and frontend jobs green. Real-data tests skip in CI; no Anthropic credentials in CI, so the Claude path runs only over the mocked transport. | – | – | – |
+| 2026-12-08 (Phase 5, local) | 210 passed, 0 failed; ruff clean | 95 % of `logpulse` | 44 passed; typecheck clean; **Playwright 32 passed** on synthetic data and 32 passed on the real data | Vite production build OK |
+| 2026-12-08 (GitHub CI, Phase 5, branch) | Run 47988202337 on `feature/hardening`: backend, frontend and the new e2e job (Playwright on synthetic data, Ubuntu) green | – | – | – |
+| 2026-12-08 (clean clone, Phase 5) | Fresh `git clone` of `feature/hardening` from GitHub into an empty folder, no `.env`, no data. `scripts\setup.ps1` exit 0 in 27.4 min (pip, npm, Zenodo download with MD5 check, every pipeline stage). Then `scripts	est.ps1 -E2E -Real` on that clone: 210 backend passed (real-data tests included), 44 frontend, build OK, 32 Playwright passed on the clone's real data. Reproduced exactly: template GA/FGA 0.979/0.965 (OpenStack); OpenStack early warning 4/4 labelled, lift 29.2; BGL lift 0.935 at risk ≥ 90; BGL root cause 22/96 vs baselines 28/96 and 50/96 | 95 % | 44 passed | OK |

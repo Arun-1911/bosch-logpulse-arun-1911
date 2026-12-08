@@ -21,7 +21,9 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 > - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals), Incidents (grouping reasons, interactive evidence graph), Prediction & risk (risk timeline, warnings with drivers, precursors, evaluation against labels and baseline), Root cause (ranked hypotheses, ruled-out alternatives, recommendations, evaluation), Recommendations (grouped by playbook rule) and AI advisor (answers with citation chips and their grounding check)
 > - CI configuration and tests
 >
-> **Next:** dashboard polish, end-to-end tests and the final evaluation. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Phase 5 (hardening):** Playwright end-to-end tests over every view on both datasets, in CI on synthetic data and locally on the real data; the README setup verified from a clean clone.
+>
+> **Next:** the final evaluation and demo script (Phase 6). The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -85,6 +87,8 @@ The setup script:
 4. Creates the DuckDB schema, ingests both datasets, mines templates and computes analytics (`logpulse analyse all`, about 2 minutes, mostly BGL), then runs and evaluates the anomaly detectors and the correlation (`detect all`, `evaluate-detection all`, `correlate all`, `evaluate-correlation all`, `predict all`, `evaluate-prediction all`, `rca all`, `evaluate-rca all`, a few seconds each except BGL prediction at about 20 s).
 5. Downloads the 2k template annotations from GitHub and scores template accuracy.
 
+A first run took 27 minutes on the development machine, mostly package installs and the download (verified from a fresh clone on 2026-12-08, with every recorded result reproduced).
+
 **If Zenodo is slow:** downloads resume automatically. You can also download the archive yourself and point the tool at it; it is still checksum-verified:
 ```powershell
 backend\.venv\Scripts\logpulse fetch openstack --archive C:\path\to\OpenStack.tar.gz
@@ -135,20 +139,34 @@ npm --prefix frontend run dev
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
 ```
-This runs ruff, pytest with coverage, the TypeScript typecheck, Vitest and a production build. The strategy and recorded results are in [docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md).
+This runs ruff, pytest with coverage, the TypeScript typecheck, Vitest and a production build.
+
+**End-to-end tests (Playwright):** install the browser once, then run them. They start their own API (port 8011) and dashboard (port 5181).
+```powershell
+npx --prefix frontend playwright install chromium
+```
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts	est.ps1 -E2E
+```
+By default they generate a small synthetic data set for both datasets (about 15 s), so no download is needed; add `-Real` to run the same tests on the data installed by the setup script. The advisor runs offline in these tests, so they never call a paid API.
+
+The strategy and recorded results are in [docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md).
 
 ## Demonstration
 The demo script will be written in Phase 6 ([docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md)). What can be shown today:
-- the overview health card
+- the overview: backend health and, per dataset, what every pipeline stage stored
 - dataset availability and ingestion statistics
 - the Explore view: volume over time, distributions, sessions, gaps, templates with evidence events, template accuracy
+- Anomalies, Incidents (evidence graph), Prediction & risk, Root cause and Recommendations, each with its evaluation against the labels
+- the AI advisor: ask "Why did INC-0003 happen?" and follow a citation chip to the incident
 - `/docs` for the API
 
 ## Repository layout
 ```
-backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parsers), templates (Drain3), analytics, detection, correlation, prediction, rca, recommend, evaluation, storage (DuckDB), api, cli
-backend/tests/      unit/, integration/ and dataset/ (real data; skipped when absent)
+backend/logpulse/   config, domain (contracts), datasets (fetch), ingest (parsers), templates (Drain3), analytics, detection, correlation, prediction, rca, recommend, advisor, evaluation, storage (DuckDB), api, cli
+backend/tests/      unit/, integration/ and dataset/ (real data; skipped when absent); e2e_data.py (synthetic data for Playwright)
 frontend/src/       api client, pages, components, tests
+frontend/e2e/       Playwright end-to-end specs
 scripts/            setup / dev / test (PowerShell and bash)
 docs/               architecture, stack, datasets, API, testing, plan, limitations, evaluation
 research/           reproducible dataset-profiling scripts used for the dataset decision
