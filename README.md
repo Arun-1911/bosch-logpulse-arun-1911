@@ -4,28 +4,32 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: all planned phases (1–6) complete; the optional Hadoop validation is not started.**
-> **Working now:**
-> - Verified dataset acquisition
-> - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
-> - Online template mining (Drain3, causal): OpenStack 47 templates, BGL 392, checked against the LogHub 2k annotations (GA 0.979 / 0.969)
-> - Exploratory analytics: volume over time, distributions, sessions, gaps, template concentration
-> - Anomaly detection replayed in time order: OpenStack VM build-phase timing flags all 4 labelled builds (4/4, 95 % CI [0.40, 1.00]; precision 4/5) a median 21 s before the build ends; on BGL the ERROR baseline is stronger, and that is reported
-> - Correlation: anomalies grouped into incidents by shared VM or request id, or closeness in time plus a shared template, location or service; each incident has an evidence graph ("correlation, not causation"). All 4 labelled OpenStack builds land in 3 incidents
-> - Prediction replayed in time order: OpenStack early warnings precede all 5 derived slow builds (median 16 s before the build ends; 4/4 labelled). The BGL rolling-origin forecaster beats chance on its own label-free target (lift 1.75) but **not** on the alert labels (lift 0.94); both are reported. The risk index is a percentile, not a probability
-> - Root cause per incident: hypotheses tested against earlier data and ranked with graded support, ruled-out alternatives shown. OpenStack: all 4 labelled builds localised to a strongly supported boot-phase delay (the injected fault is undocumented, so unverified). BGL: the first-ranked hypothesis matches the labelled alert category in 22/96 incidents, **below** the most-frequent-ERROR-template baseline (50/96); reported as is
-> - Recommendations from a declared, hashed 15-rule playbook; each one names the hypothesis it acts on and cites its evidence
-> - AI advisor: questions answered only through read-only tools over stored results, with every claim cited and checked (citations must come from a tool, numbers must appear in a tool result). Claude mode (`claude-opus-5-5`) when credentials exist; otherwise a deterministic offline mode. Refuses questions the results cannot answer (e.g. CPU usage). Claude mode is tested against a mocked API only
-> - Normalised event contract (schema v7) and DuckDB storage
-> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation, incidents, evidence graphs, correlation evaluation, forecasts, risk series, prediction evaluation, root causes, recommendations, root-cause evaluation, advisor
-> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals), Incidents (grouping reasons, interactive evidence graph), Prediction & risk (risk timeline, warnings with drivers, precursors, evaluation against labels and baseline), Root cause (ranked hypotheses, ruled-out alternatives, recommendations, evaluation), Recommendations (grouped by playbook rule) and AI advisor (answers with citation chips and their grounding check)
-> - CI configuration and tests
->
-> **Phase 5 (hardening):** Playwright end-to-end tests over every view on both datasets, in CI on synthetic data and locally on the real data; the README setup verified from a clean clone.
->
-> **Phase 6 (final evaluation):** [docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md) has every measured result, where LogPulse beats or trails simple baselines, a false-positive analysis and an advisor evaluation; [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) is a 12-minute demo rehearsed by an automated test.
->
-> **Optional next:** Hadoop root-cause validation. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+**Status:** complete (phases 1–6, released on `main`). Every number below is measured on the full datasets, reproduced from a fresh clone, and documented with intervals in [docs/FINAL_EVALUATION.md](docs/FINAL_EVALUATION.md).
+
+**Start here:** [Demo script](docs/DEMO_SCRIPT.md) (12 min) · [Final evaluation](docs/FINAL_EVALUATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Installation](#installation-and-dataset-setup)
+
+## Results at a glance
+
+| Capability | OpenStack (cloud, 4 labelled faulty VM builds) | BGL (supercomputer, 512 alert episodes) |
+|---|---|---|
+| Template mining (GA vs LogHub 2k) | 0.979 | 0.969 |
+| Anomaly detection | Build-phase timing finds **4/4** labelled builds (95 % CI [0.40, 1.00]), precision 4/5, a median **21 s before the build ends**; the ERROR-line baseline finds 0/4 | Label-free bursts and new templates: precision 0.60, recall 0.16; **the ERROR baseline is better** (recall 1.00), reported |
+| Incidents | 12 anomalies → 5 incidents with evidence graphs; all 4 labelled builds covered | 191 anomalies → 152 incidents; 63 % contain an alert |
+| Early warning / forecast | Warns during the build: lift 29.2 over chance | Next-hour forecast has **no skill against the labels** (lift 0.94), reported, not tuned |
+| Root cause | Each labelled build: boot phase overran (strong); alternatives ruled out; a collection gap told apart from a slow build | First-ranked hypothesis 22/96, **below** the ERROR-template baseline (50/96), reported |
+| AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 48/48 on a fixed question set (offline mode) |
+
+**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 213 backend, 44 frontend and 38 browser tests, run by CI on every push.
+
+## What it does
+- **Data:** verified download of the official LogHub archives (MD5), parsers for OpenStack and BGL that keep every line (207,820 and 4,747,963) and count malformed ones, multi-line tracebacks folded.
+- **Templates and exploration:** online Drain3 mining with causal ids; volume, distributions, sessions, gaps, template concentration.
+- **Anomaly detection:** VM build-phase timing, unseen lifecycle sequences, template bursts, new templates, replayed in time order; an ERROR-level baseline for comparison; every false positive listed.
+- **Correlation:** incidents from shared VM or request ids, or closeness in time plus a shared template, location or service; each with an evidence graph labelled "correlation, not causation".
+- **Prediction:** in-build early warning (OpenStack); rolling-origin hourly forecast and precursor screen (BGL); a risk index that is a percentile, not a probability.
+- **Root cause and recommendations:** hypotheses tested against earlier data, ranked with graded support, ruled-out alternatives shown; a declared 15-rule playbook whose every recommendation cites its evidence.
+- **AI advisor:** eight read-only tools over the stored results; Claude tool loop (`claude-opus-5-5`) when credentials exist, a deterministic offline mode otherwise; every answer checked (citations must come from a tool, numbers from a tool result). Claude mode is tested against a mocked API only.
+- **Dashboard:** Overview, Datasets, Explore, Anomalies, Incidents, Prediction & risk, Root cause, Recommendations and AI advisor, all on live API data, usable at phone width.
 
 ## Problem statement
 Analyse historical logs to:
@@ -46,7 +50,7 @@ All of this is surfaced through an interactive dashboard and an AI advisor. Ever
 
 How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET_COMPARISON.md) (all 16 LogHub datasets compared).
 
-## Planned features
+## Feature status
 
 | Area | Approach | Status |
 |---|---|---|
@@ -57,7 +61,7 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 | Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ✅ |
 | Root cause and recommendations | Phase localisation and ranked hypotheses with graded support; declared playbook; every recommendation cites evidence | ✅ |
 | AI advisor | Single tool-using agent over stored results (Claude API), plus an offline deterministic mode; grounding check on every answer | ✅ |
-| Dashboard | React + ECharts + Cytoscape; every view backed by API data | 🟡 |
+| Dashboard | React + ECharts + Cytoscape; every view backed by API data, with loading, error and empty states; checked by Playwright | ✅ |
 
 ## Tech stack
 - **Backend:** Python 3.13, Polars, DuckDB, scikit-learn/SciPy, Drain3, NetworkX, FastAPI, Pydantic, Typer
