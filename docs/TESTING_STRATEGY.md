@@ -283,6 +283,52 @@ What this shows:
 - Tests: `tests/unit/test_bgl_agents.py` (grouping, tiers, families, the truncated-graph fix, title and hint
   length) and the rack-path case in `tests/integration/test_rca.py`.
 
+## Expected time to clear, incident timeline and replay (measured 2026-12-08, `feature/chethan-features`)
+
+Inspired by Chethan's runbook recovery times and incident timeline. His recovery minutes were written by
+hand, so here the estimate comes only from measured durations. For each incident, at its first alert, the
+estimate is the median and middle half of how long earlier incidents of the same kind (first-ranked root-cause
+hypothesis; for BGL, the first-failure family) had lasted, counting only incidents that had already ended.
+With fewer than 5 of that kind it uses all earlier incidents; with fewer than 5 in total it gives none.
+Recovery config `e68bc07de2a8`. Duration = first alert to the end of the last alert, i.e. until the unusual log
+activity stopped, not a confirmed repair time.
+
+Scored against each incident's own duration (no labels):
+
+| Dataset | Method | Incidents scored | Actual inside the middle half | Median error | Mean error |
+|---|---|---|---|---|---|
+| BGL | LogPulse (same kind, else all earlier) | 182 of 187 | 138/182 = 0.76 [0.69-0.82] | 5 min | 16.3 min |
+| BGL | baseline: all earlier incidents, kind ignored | 182 | 141/182 = 0.78 [0.71-0.83] | 5 min | 16.1 min |
+| BGL | LogPulse, same-kind basis only | 141 | 105/141 = 0.74 [0.66-0.81] | 5 min | 15.2 min |
+| BGL | baseline on those 141 | 141 | 108/141 = 0.77 [0.69-0.83] | 5 min | 15.0 min |
+| OpenStack | LogPulse (all earlier incidents) | 4 of 9 | 3/4 | 0.18 min | – |
+
+What this shows:
+- **Knowing the kind does not help.** The family-specific estimate is no better than ignoring the kind
+  (mean error 16.3 vs 16.1 min). It is shown as "how long earlier incidents lasted", not as a skilled
+  prediction, and the advisor says so when asked.
+- The middle half holds 76 % of actual durations rather than about half, because BGL durations come in
+  5-minute steps and most incidents last exactly one window.
+- OpenStack has too few incidents for a meaningful estimate (4 of 9 get one).
+
+**Timeline and replay:** `GET /incidents/{id}/timeline` builds each incident's events from stored results
+(start, member alerts, earliest sign of each top hypothesis, risk tier and its rise, expected time to clear,
+end), each with `known_at`, the time it could have been shown live. The dashboard replays an incident step
+by step, showing only what was known at each moment; root-cause hypotheses read the whole incident and are
+marked retrospective.
+
+**Advisor:** `get_incident` now returns the risk tier, expected time to clear and the timeline;
+`get_evaluation` has a `recovery` area. The offline incident answer leads with the answer, then risk tier,
+expected time to clear, why, and what to do (Chethan's answer shape); Claude mode is asked for the same order.
+Two time-to-clear questions were added to the advisor evaluation set (26 per dataset): 52/52 answered as
+expected and grounded, offline.
+
+Tests: `tests/unit/test_recovery_timeline.py` (past-only basis, fallbacks, prefix invariance, timeline order,
+alert cap and `known_at`, routing), the integration test
+`test_time_to_clear_and_timeline_are_served_and_used_by_the_advisor`, `IncidentTimelineView.test.tsx`
+(replay hides what was not yet known), and a Playwright check of the timeline. The label-boundary guard now
+also covers `risk/` and `recovery/`.
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -318,3 +364,4 @@ Or run each part on its own:
 | 2026-12-08 (GitHub CI, Phase 6) | Run 47996078181 on `develop` (and 47996078769 on `feature/final-eval`): backend, frontend and e2e jobs green. The demo rehearsal skips in CI (no real data). | – | – | – |
 | 2026-12-08 (BGL agents port, detector step, local) | 235 passed, 0 failed (22 new in `test_rack.py`); ruff clean | – | – | – |
 | 2026-12-08 (BGL agents port complete, local) | 248 passed, 0 failed; ruff clean. Offline advisor evaluation rerun: 48/48 as expected and grounded | 95 % of `logpulse` | 45 passed; typecheck clean; Playwright 32 passed (synthetic) and 38 passed on the real data (32 + 6 demo rehearsal, with the new BGL root-cause numbers) | Vite production build OK |
+| 2026-12-08 (time to clear, timeline and replay, local, `feature/chethan-features`) | 256 passed, 2 skipped (raw data not in the worktree), 0 failed; ruff clean. Offline advisor evaluation: 52/52 as expected and grounded | – | 47 passed; typecheck clean; Playwright 33 passed and 6 skipped (synthetic) and 39 passed on the real data (33 + 6 demo rehearsal) | Vite production build OK |

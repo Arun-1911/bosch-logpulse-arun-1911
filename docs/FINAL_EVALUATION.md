@@ -15,7 +15,8 @@
 | Early warning / forecasting | Warns during the boot phase: 4/4 labelled, median 21.3 s before the build ends, lift 29.2 | Next-hour forecast: **no skill against the labels** (lift 0.94 at risk ≥ 90); lift 1.75 against its own label-free target |
 | Root cause | All 4 labelled builds: boot phase overran (strong); not checkable, because the fault is undocumented | Failure family: 87/134 [0.56–0.73], **above** both baselines (62/134, 56/134). Exact template: 23/134, still **below** the ERROR-template baseline (85/134). Earlier: 22/96 vs 50/96 |
 | Recommendations | 10 from 4 playbook rules, each citing its hypothesis | 336 from 19 rules |
-| AI advisor (offline mode, 24 fixed questions per dataset) | 24/24 as expected, 24/24 grounded | 24/24 as expected, 24/24 grounded |
+| Expected time to clear (new) | 4 of 9 incidents have enough history; not meaningful | Shown for 182 of 187; **no better than ignoring the kind** (mean error 16.3 vs 16.1 min) |
+| AI advisor (offline mode, 26 fixed questions per dataset) | 26/26 as expected, 26/26 grounded | 26/26 as expected, 26/26 grounded |
 
 **Where LogPulse works:** OpenStack, whose faults show up as timing. It finds all 4 labelled builds while they are still running, groups them with evidence, names the slow phase, and tells a collection gap apart from a slow build.
 
@@ -98,9 +99,19 @@ The BGL model is a rolling-origin logistic regression on hourly template counts:
 
 At the family level the analysis beats both baselines. At the exact-template level it is still below them: the cited template is the earliest cause line, not the most frequent alert. Nothing was re-ranked on the labels. Before the port, the same template check on the 96 scored incidents gave 22/96 against 50/96 for the ERROR-template baseline.
 
+### Expected time to clear
+For each incident, at its first alert: how long earlier incidents of the same kind had lasted (median and middle half), using only incidents that had already ended. It replaces Chethan's hand-written runbook minutes with measured durations. Scored against each incident's own duration, without labels:
+
+| BGL | Inside the middle half | Mean error |
+|---|---|---|
+| LogPulse (same kind, else all earlier) | 138/182 = 0.76 [0.69–0.82] | 16.3 min |
+| Baseline: all earlier incidents, kind ignored | 141/182 = 0.78 [0.71–0.83] | 16.1 min |
+
+Knowing the kind does not help, so the estimate is presented as "how long earlier incidents lasted", not as a prediction. Durations measure when the alerts stopped, not a repair.
+
 ### AI advisor
-`research/advisor_eval/run_advisor_eval.py` asks a fixed set of 24 questions per dataset, declared in the script before the first run:
-- 14 in scope, including three incident ids taken from the stored results;
+`research/advisor_eval/run_advisor_eval.py` asks a fixed set of 26 questions per dataset. 24 were declared in the script before the first run; two time-to-clear questions were added with that feature:
+- 16 in scope, including three incident ids taken from the stored results;
 - 5 paraphrases;
 - 5 out of scope: CPU, memory, the other dataset, an unrelated topic, an unknown incident.
 
@@ -108,17 +119,17 @@ It runs in offline mode on the real data; the results are in `research/advisor_e
 
 | Dataset | Category | As expected | Grounding check passed | Citations per answer (median) | Median latency |
 |---|---|---|---|---|---|
-| OpenStack | in scope | 14/14 | 14/14 | 5 | 0.019 s |
-| OpenStack | paraphrase | 5/5 | 5/5 | 5 | 0.018 s |
+| OpenStack | in scope | 16/16 | 16/16 | 5 | 0.017 s |
+| OpenStack | paraphrase | 5/5 | 5/5 | 6 | 0.008 s |
 | OpenStack | out of scope (refuse) | 5/5 | 5/5 | – | < 0.001 s |
-| BGL | in scope | 14/14 | 14/14 | 8 | 0.029 s |
-| BGL | paraphrase | 5/5 | 5/5 | 10 | 0.075 s |
+| BGL | in scope | 16/16 | 16/16 | 8 | 0.017 s |
+| BGL | paraphrase | 5/5 | 5/5 | 10 | 0.063 s |
 | BGL | out of scope (refuse) | 5/5 | 5/5 | – | < 0.001 s |
 
 How to read this:
-- **The set was written by the author of the offline router**, so 48/48 is an upper bound. An independent question set would be a fairer test.
+- **The set was written by the author of the offline router**, so 52/52 is an upper bound. An independent question set would be a fairer test.
 - The first run showed a gap. "How much memory did the servers use?" was refused, but with the generic reply rather than "the logs contain no resource metrics". The rule was widened and a unit test added; the table shows the rerun.
-- Rerun after the BGL agents port (new BGL incidents): still 48/48 as expected and grounded.
+- Rerun after the BGL agents port (new BGL incidents): still 48/48 as expected and grounded. Rerun with the two added questions and the new incident answer shape (answer, risk tier, expected time to clear, why, what to do): 52/52.
 - The grounding check tests provenance (cited ids came from a tool; numbers appear in a tool result), **not that the prose reads them correctly**.
 - **Claude mode was not evaluated** (no credentials). With credentials, the same script runs it: `run_advisor_eval.py claude`.
 

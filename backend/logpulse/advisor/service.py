@@ -28,11 +28,7 @@ def _profile_exists() -> bool:
 
 
 def claude_configured(settings: Settings) -> bool:
-    return bool(
-        settings.anthropic_api_key
-        or os.environ.get("ANTHROPIC_AUTH_TOKEN")
-        or _profile_exists()
-    )
+    return bool(settings.anthropic_api_key or os.environ.get("ANTHROPIC_AUTH_TOKEN") or _profile_exists())
 
 
 def make_client(settings: Settings) -> anthropic.Anthropic | None:

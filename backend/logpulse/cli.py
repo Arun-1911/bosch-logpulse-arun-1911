@@ -336,6 +336,7 @@ def evaluate_prediction_cmd(
 @app.command()
 def rca(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
     """Rank root-cause hypotheses for every incident and derive evidence-linked recommendations."""
+    from logpulse.domain.models import RecoveryRun
     from logpulse.rca.pipeline import analyse_dataset
 
     s = get_settings()
@@ -356,11 +357,18 @@ def rca(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "
             f"  {run.recommendations} recommendations from {len(run.playbook_hits)} playbook rules "
             f"({run.duration_s}s, config {run.config_hash}, playbook {run.playbook_hash})"
         )
+        with db.session(s.db_path, read_only=True) as con:
+            rec = db.get_artifact(con, ds, "incident_recovery", RecoveryRun)
+        if rec:
+            typer.echo(
+                f"  time to clear: {rec.with_estimate} of {len(rec.estimates)} incidents have an estimate"
+            )
 
 
 @app.command("evaluate-rca")
 def evaluate_rca_cmd(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'")] = "all") -> None:
     """Check root-cause hypotheses against labelled failure categories (BGL) or list them (OpenStack)."""
+    from logpulse.domain.models import RecoveryEvaluation
     from logpulse.evaluation.rca import evaluate_rca
 
     s = get_settings()
@@ -378,6 +386,14 @@ def evaluate_rca_cmd(dataset: Annotated[str, typer.Argument(help="dataset id, or
             typer.echo(f"  {sc.method[:62]:62s} {h.k}/{h.n}{ci}")
         for unit, text in ev.checks.items():
             typer.echo(f"  {unit[:8]}: {text}")
+        with db.session(s.db_path, read_only=True) as con:
+            rec = db.get_artifact(con, ds, "recovery_evaluation", RecoveryEvaluation)
+        for sc in rec.scores if rec else []:
+            w = sc.within_middle_half
+            err = "-" if sc.median_abs_error_min is None else f"{sc.median_abs_error_min:g}"
+            typer.echo(
+                f"  time to clear, {sc.method[:46]:46s} in middle half {w.k}/{w.n}, median error {err} min"
+            )
 
 
 @app.command()

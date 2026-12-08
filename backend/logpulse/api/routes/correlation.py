@@ -16,6 +16,7 @@ from logpulse.domain.models import (
     CorrelationRun,
     IncidentDetail,
     IncidentPage,
+    IncidentTimeline,
     RiskTierRun,
     Severity,
 )
@@ -88,6 +89,16 @@ def incident(dataset_id: str, incident_id: str, con: Con) -> IncidentDetail:
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Unknown incident '{incident_id}'")
     return detail
+
+
+@router.get("/incidents/{incident_id}/timeline", response_model=IncidentTimeline)
+def incident_timeline(dataset_id: str, incident_id: str, con: Con) -> IncidentTimeline:
+    """The incident's events in time order, each with the time it could have been shown live."""
+    _run(con, dataset_id)
+    tl = read.incident_timeline(con, dataset_id, incident_id)
+    if tl is None:
+        raise HTTPException(status_code=404, detail=f"Unknown incident '{incident_id}'")
+    return tl
 
 
 @router.get("/evaluation/correlation", response_model=CorrelationEvaluation)

@@ -16,8 +16,8 @@ from logpulse.advisor.tools import Toolbox
 
 CAPABILITIES = (
     "a summary of the dataset; the most severe incidents; one incident in detail (name it, e.g. INC-0003); "
-    "root causes; recommendations; risk and early warnings; anomalies; log templates (put the text in "
-    "quotes); and how accurate each analysis is against the labels"
+    "root causes; recommendations; risk and early warnings; how long incidents take to clear; anomalies; "
+    "log templates (put the text in quotes); and how accurate each analysis is"
 )
 _OTHER_DATASET = {
     "openstack": re.compile(r"\b(bgl|blue\s?gene)\b"),
@@ -135,6 +135,26 @@ def _root_causes(tb: Toolbox, _: str) -> str:
     return "\n".join(lines)
 
 
+def _clear_line(c: dict) -> str:
+    if c["median_min"] is None:
+        n = c["earlier_incidents"]
+        had = "no earlier incident had" if n == 0 else f"only {n} earlier incidents had"
+        return (
+            f"Expected time to clear: no estimate; {had} ended when it began. This one lasted "
+            f"{c['this_incident_lasted_min']:g} min."
+        )
+    lo, hi = c["middle_half_min"]
+    ex = " ".join(f"[{x}]" for x in c["earlier_examples"])
+    return (
+        f"Expected time to clear: earlier incidents ({c['basis']}, {c['earlier_incidents']}) lasted a median "
+        f"of {c['median_min']:g} min, middle half {lo:g}-{hi:g} min; "
+        f"{c['earlier_lasting_at_least_long_threshold']} of them lasted "
+        f"{c['long_threshold_min']} min or more "
+        f"{ex}. This one lasted "
+        f"{c['this_incident_lasted_min']:g} min. That is how long earlier incidents lasted, not a promise."
+    ).replace("  ", " ")
+
+
 def _incident(tb: Toolbox, q: str) -> str:
     m = _INCIDENT_ID.search(q)
     assert m is not None
@@ -143,14 +163,33 @@ def _incident(tb: Toolbox, q: str) -> str:
     if err := _error(d):
         return _refuse(err)
     inc = d["incident"]
-    lines = [
-        f"{iid} {inc['title']} ({inc['severity']}), {inc['start']} to {inc['end']} [{inc['cite']}]. "
-        f"It groups {d['anomalies_total']} anomalies, linked by {', '.join(inc['grouped_by'])}:",
-        *(f"- {a['title']} ({a['detector']}, {a['severity']}) [{a['cite']}]" for a in d["anomalies"][:3]),
-    ]
     rc = d["root_cause"]
+    lines = [f"{iid} {inc['title']} ({inc['severity']}), {inc['start']} to {inc['end']} [{inc['cite']}]."]
+    top = rc["hypotheses"][0] if isinstance(rc, dict) and rc["hypotheses"] else None
     if isinstance(rc, str):
         lines.append(f"Root cause: {rc}.")
+    elif top is not None:
+        lines.append(
+            f"Answer: the first place to look is {top['statement']} ({top['support']} support) "
+            f"[{top['cite']}]."
+        )
+    else:
+        lines.append(
+            "Answer: no root-cause hypothesis is supported by the logs; the incident is unexplained."
+        )
+    if t := d.get("risk_tier"):
+        lines.append(
+            f"Risk tier: {t['tier']}, decided at {t['decided_at']} ({'; '.join(t['reasons'][:2])}); "
+            f"owner {t['owner']}; {t['meaning']} [{t['cite']}]."
+        )
+    if c := d.get("time_to_clear"):
+        lines.append(_clear_line(c))
+    lines.append(
+        f"Why: it groups {d['anomalies_total']} anomalies, linked by "
+        f"{', '.join(inc['grouped_by']) or 'nothing (one anomaly)'}:"
+    )
+    lines += [f"- {a['title']} ({a['detector']}, {a['severity']}) [{a['cite']}]" for a in d["anomalies"][:3]]
+    if isinstance(rc, str):
         return "\n".join(lines)
     if rc["hypotheses"]:
         lines.append("Ranked root-cause hypotheses:")
@@ -159,14 +198,12 @@ def _incident(tb: Toolbox, q: str) -> str:
             p = "" if h["p_value"] is None else f", p {_p(h['p_value'])}"
             text = f"{h['rank']}. {h['statement']} ({h['support']} support{p}) [{h['cite']}] {ev}"
             lines.append(text.rstrip())
-    else:
-        lines.append("No root-cause hypothesis is supported by the logs; the incident is unexplained.")
     if rc["ruled_out"]:
         lines.append("Checked and ruled out:")
         lines += [f"- {h['statement']} [{h['cite']}]" for h in rc["ruled_out"][:4]]
     recs = d.get("recommendations") or []
     if recs:
-        lines.append("Recommendations:")
+        lines.append("What to do:")
         lines += [
             f"- {r['title']} ({r['priority']} priority, {r['kind']}): {r['actions'][0]} [{r['cite']}]"
             for r in recs
@@ -236,6 +273,7 @@ _AREA_NAMES = {
     "correlation": "Incident grouping",
     "prediction": "Prediction",
     "rca": "Root-cause analysis",
+    "recovery": "Expected time to clear",
 }
 _AREAS = {
     "templates": re.compile(r"template|pars"),
@@ -243,6 +281,7 @@ _AREAS = {
     "correlation": re.compile(r"incident|correlat|group"),
     "prediction": re.compile(r"predict|forecast|warning|risk"),
     "rca": re.compile(r"root|cause|rca|recommend"),
+    "recovery": re.compile(r"recover|clear|how long|duration|mttr|resolv"),
 }
 
 
@@ -278,6 +317,13 @@ def _score_lines(ev: dict) -> list[str]:
                 f"precision {_rate(s['precision'])}, recall {_rate(s['recall'])}, lift {lift} [{c}]"
             )
         return out
+    if area == "recovery":
+        return [
+            f"- {s['method']}: actual inside the middle half {_rate(s['actual_inside_middle_half'])}, "
+            f"median error {s['median_abs_error_min']} min, mean error {s['mean_abs_error_min']} min [{c}]"
+            for s in ev["scores"]
+            if s["scored"]
+        ]
     lines = [
         f"- {s['method']}: {_rate(s['hits'])} of incidents point at the labelled category [{c}]"
         for s in ev["scores"]
@@ -294,7 +340,8 @@ def _evaluation(tb: Toolbox, q: str) -> str:
         if _error(ev):
             lines.append(f"{area}: not evaluated yet ({ev['error']})")
             continue
-        lines.append(f"{_AREA_NAMES[area]} against the labels:")
+        against = "measured incident durations" if area == "recovery" else "the labels"
+        lines.append(f"{_AREA_NAMES[area]} against {against}:")
         lines += _score_lines(ev)[:6]
         if ev.get("notes"):
             lines.append(f"Note: {ev['notes'][0]} [{ev['cite']}]")
@@ -326,13 +373,38 @@ def _templates(tb: Toolbox, q: str) -> str:
     if err := _error(d):
         return _refuse(err)
     if not d["templates"]:
-        return _refuse(f"no log template contains \"{m.group(1)}\"")
-    lines = [f"{d['matching']} templates contain \"{m.group(1)}\"; the most frequent:"]
+        return _refuse(f'no log template contains "{m.group(1)}"')
+    lines = [f'{d["matching"]} templates contain "{m.group(1)}"; the most frequent:']
     lines += [
-        f"- {t['template_id']} \"{t['template']}\": {t['lines']:,} lines, {_date(t['first_seen'])} to "
+        f'- {t["template_id"]} "{t["template"]}": {t["lines"]:,} lines, {_date(t["first_seen"])} to '
         f"{_date(t['last_seen'])} [{t['cite']}]"
         for t in d["templates"]
     ]
+    return "\n".join(lines)
+
+
+def _recovery(tb: Toolbox, _: str) -> str:
+    ev = tb.call("get_evaluation", {"area": "recovery"})
+    if err := _error(ev):
+        return _refuse(err)
+    scores = [s for s in ev["scores"] if s["scored"]]
+    if not scores:
+        return _refuse("no incident had enough earlier incidents for an estimate")
+    lines = [
+        "Expected time to clear is how long earlier incidents of the same kind lasted until their alerts "
+        f"stopped, known at each incident's first alert [{ev['cite']}]. Ask about one incident by its id "
+        "for its own estimate. Checked against what each incident actually did:",
+        *_score_lines(ev),
+    ]
+    ours, base = scores[0], next((s for s in scores if s["method"].startswith("baseline: all")), None)
+    if base and ours["mean_abs_error_min"] is not None and base["mean_abs_error_min"] is not None:
+        better = ours["mean_abs_error_min"] < base["mean_abs_error_min"]
+        lines.append(
+            f"Knowing the kind {'helps' if better else 'does not help'}: mean error "
+            f"{ours['mean_abs_error_min']} min against {base['mean_abs_error_min']} min "
+            f"when the kind is ignored [{ev['cite']}]."
+        )
+    lines.append(f"Note: {ev['notes'][0]} [{ev['cite']}]")
     return "\n".join(lines)
 
 
@@ -341,20 +413,40 @@ def _templates(tb: Toolbox, q: str) -> str:
 Composer = Callable[[Toolbox, str], str]
 ROUTES: list[tuple[str, re.Pattern[str], Composer]] = [
     ("probability", re.compile(r"\b(probabilit\w*|likelihood|likely|chance|odds)\b"), _probability),
-    ("evaluation", re.compile(
-        r"\b(accura\w*|reliab\w*|precision|recall|how good|how well|trust\w*|evaluat\w*|validat\w*|"
-        r"false (alarm|positive)s?)\b"), _evaluation),
-    ("recommendations", re.compile(
-        r"\b(recommend\w*|should (we|i)|what to do|fix\w*|prevent\w*|actions?|mitigat\w*|remediat\w*)\b"),
-     _recommendations),
+    (
+        "evaluation",
+        re.compile(
+            r"\b(accura\w*|reliab\w*|precision|recall|how good|how well|trust\w*|evaluat\w*|validat\w*|"
+            r"false (alarm|positive)s?)\b"
+        ),
+        _evaluation,
+    ),
+    (
+        "recovery",
+        re.compile(r"\b(recover\w*|time to (clear|recover|resolve|fix)|how long|mttr|resolv\w*|downtime)\b"),
+        _recovery,
+    ),
+    (
+        "recommendations",
+        re.compile(
+            r"\b(recommend\w*|should (we|i)|what to do|fix\w*|prevent\w*|actions?|mitigat\w*|remediat\w*)\b"
+        ),
+        _recommendations,
+    ),
     ("risk", re.compile(r"\b(risk\w*|predict\w*|forecast\w*|warning\w*|early|precursor\w*|future)\b"), _risk),
     ("templates", re.compile(r"\b(templates?|messages?|log lines?)\b"), _templates),
     ("root_causes", re.compile(r"\b(why|causes?|caused|root|reasons?)\b"), _root_causes),
-    ("incidents", re.compile(r"\b(incidents?|worst|critical|severe|outages?|problems?|issues?|went wrong)\b"),
-     _incidents),
+    (
+        "incidents",
+        re.compile(r"\b(incidents?|worst|critical|severe|outages?|problems?|issues?|went wrong)\b"),
+        _incidents,
+    ),
     ("anomalies", re.compile(r"\b(anomal\w*|detect\w*|unusual|abnormal|spikes?|bursts?)\b"), _anomalies),
-    ("summary", re.compile(
-        r"\b(summary|summari[sz]e|overview|status|what happened|tell me about|health|dataset)\b"), _summary),
+    (
+        "summary",
+        re.compile(r"\b(summary|summari[sz]e|overview|status|what happened|tell me about|health|dataset)\b"),
+        _summary,
+    ),
 ]
 
 

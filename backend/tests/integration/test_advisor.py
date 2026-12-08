@@ -157,9 +157,20 @@ class FakeApi:
 def test_claude_loop_runs_tools_and_answers_with_checked_citations(stored):
     settings, top = stored
     api = FakeApi(
-        (200, _message([_tool_use("tu_1", "get_incident", {"incident_id": top}),
-                        _tool_use("tu_2", "dataset_summary", {})], "tool_use")),
-        (200, _message([{"type": "text", "text": f"{top} is a slow VM build [incident:{top}]."}], "end_turn")),
+        (
+            200,
+            _message(
+                [
+                    _tool_use("tu_1", "get_incident", {"incident_id": top}),
+                    _tool_use("tu_2", "dataset_summary", {}),
+                ],
+                "tool_use",
+            ),
+        ),
+        (
+            200,
+            _message([{"type": "text", "text": f"{top} is a slow VM build [incident:{top}]."}], "end_turn"),
+        ),
     )
     a = _ask(settings, f"Why did {top} happen?", mode="claude", client=api.client())
     assert a.mode == "claude" and a.model == "claude-opus-5-5" and a.fallback_reason is None
@@ -178,10 +189,24 @@ def test_claude_loop_runs_tools_and_answers_with_checked_citations(stored):
 def test_invented_citation_and_number_are_flagged(stored):
     settings, top = stored
     api = FakeApi(
-        (200, _message([_tool_use("tu_1", "list_incidents", {"severity": None, "explained_only": False,
-                                                              "limit": 3})], "tool_use")),
-        (200, _message([{"type": "text", "text": f"42 builds failed [incident:{top}] [incident:INC-0999]."}],
-                       "end_turn")),
+        (
+            200,
+            _message(
+                [
+                    _tool_use(
+                        "tu_1", "list_incidents", {"severity": None, "explained_only": False, "limit": 3}
+                    )
+                ],
+                "tool_use",
+            ),
+        ),
+        (
+            200,
+            _message(
+                [{"type": "text", "text": f"42 builds failed [incident:{top}] [incident:INC-0999]."}],
+                "end_turn",
+            ),
+        ),
     )
     a = _ask(settings, "What failed?", mode="claude", client=api.client())
     assert not a.grounding.passed
@@ -233,11 +258,15 @@ def test_api_ask_and_status(stored):
     assert r.status_code == 200 and body["mode"] == "offline" and body["grounding"]["passed"]
     assert c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": ""}).status_code == 422
     assert c.post("/api/advisor/ask", json={"dataset_id": "nope", "question": "hello"}).status_code == 404
-    assert c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": "hi", "x": 1}).status_code == 422
+    assert (
+        c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": "hi", "x": 1}).status_code
+        == 422
+    )
     api = FakeApi((200, _message([{"type": "text", "text": f"{REFUSAL}: test."}], "end_turn")))
     app.state.advisor_client = api.client()
-    body = c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": "anything",
-                                            "mode": "claude"}).json()
+    body = c.post(
+        "/api/advisor/ask", json={"dataset_id": "openstack", "question": "anything", "mode": "claude"}
+    ).json()
     assert body["mode"] == "claude" and body["refused"]
 
 
