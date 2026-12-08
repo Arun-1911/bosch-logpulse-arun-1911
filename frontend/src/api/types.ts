@@ -642,3 +642,66 @@ export interface RootCauseQuery {
   limit?: number;
   offset?: number;
 }
+
+// --- Phase 4b: AI advisor ---------------------------------------------------------------------
+
+export type CitationKind =
+  | "incident"
+  | "anomaly"
+  | "hypothesis"
+  | "recommendation"
+  | "event"
+  | "template"
+  | "session"
+  | "precursor"
+  | "metric"
+  | "forecast"
+  | "artifact";
+
+export interface Citation {
+  id: string;
+  kind: CitationKind;
+  ref: string;
+  label: string;
+  tool: string;
+}
+
+export interface ToolCall {
+  tool: string;
+  input: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+}
+
+export interface GroundingCheck {
+  passed: boolean;
+  cited: number;
+  invalid_citations: string[];
+  unsupported_numbers: string[];
+  uncited: boolean;
+}
+
+export type AdvisorMode = "auto" | "claude" | "offline";
+
+export interface AdvisorAnswer {
+  dataset_id: string;
+  question: string;
+  mode: "claude" | "offline";
+  model: string | null;
+  answer: string;
+  refused: boolean;
+  citations: Citation[];
+  tool_calls: ToolCall[];
+  grounding: GroundingCheck;
+  fallback_reason: string | null;
+  generated_at: string;
+  duration_s: number;
+}
+
+export interface AdvisorStatus {
+  claude_configured: boolean;
+  model: string;
+  default_mode: "claude" | "offline";
+  tools: { name: string; description: string }[];
+  notes: string[];
+}

@@ -4,7 +4,7 @@ An AI-assisted system that turns historical application and infrastructure logs 
 
 Built for the BGSW AI Innovation Hackathon as an independent implementation.
 
-> **Project status: Phase 4a (root cause and recommendations) complete.**
+> **Project status: Phase 4b (AI advisor) complete.**
 > **Working now:**
 > - Verified dataset acquisition
 > - Parsers for OpenStack and BGL: all 207,820 and 4,747,963 lines stored, with multi-line tracebacks folded and data-quality statistics recorded
@@ -15,12 +15,13 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 > - Prediction replayed in time order: OpenStack early warnings precede all 5 derived slow builds (median 16 s before the build ends; 4/4 labelled). The BGL rolling-origin forecaster beats chance on its own label-free target (lift 1.75) but **not** on the alert labels (lift 0.94); both are reported. The risk index is a percentile, not a probability
 > - Root cause per incident: hypotheses tested against earlier data and ranked with graded support, ruled-out alternatives shown. OpenStack: all 4 labelled builds localised to a strongly supported boot-phase delay (the injected fault is undocumented, so unverified). BGL: the first-ranked hypothesis matches the labelled alert category in 22/96 incidents, **below** the most-frequent-ERROR-template baseline (50/96); reported as is
 > - Recommendations from a declared, hashed 15-rule playbook; each one names the hypothesis it acts on and cites its evidence
+> - AI advisor: questions answered only through read-only tools over stored results, with every claim cited and checked (citations must come from a tool, numbers must appear in a tool result). Claude mode (`claude-opus-5-5`) when credentials exist; otherwise a deterministic offline mode. Refuses questions the results cannot answer (e.g. CPU usage). Claude mode is tested against a mocked API only
 > - Normalised event contract (schema v7) and DuckDB storage
-> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation, incidents, evidence graphs, correlation evaluation, forecasts, risk series, prediction evaluation, root causes, recommendations, root-cause evaluation
-> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals), Incidents (grouping reasons, interactive evidence graph), Prediction & risk (risk timeline, warnings with drivers, precursors, evaluation against labels and baseline), Root cause (ranked hypotheses, ruled-out alternatives, recommendations, evaluation) and Recommendations (grouped by playbook rule)
+> - API: health, datasets, ingestion, overview, volume, templates, template accuracy, anomalies, detection evaluation, incidents, evidence graphs, correlation evaluation, forecasts, risk series, prediction evaluation, root causes, recommendations, root-cause evaluation, advisor
+> - Dashboard: overview, datasets (ingestion statistics), Explore (analytics, templates, accuracy) Anomalies (findings, evidence lines, evaluation with intervals), Incidents (grouping reasons, interactive evidence graph), Prediction & risk (risk timeline, warnings with drivers, precursors, evaluation against labels and baseline), Root cause (ranked hypotheses, ruled-out alternatives, recommendations, evaluation), Recommendations (grouped by playbook rule) and AI advisor (answers with citation chips and their grounding check)
 > - CI configuration and tests
 >
-> **Not built yet:** the AI advisor and its view. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+> **Next:** dashboard polish, end-to-end tests and the final evaluation. The live checklist is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Problem statement
 Analyse historical logs to:
@@ -51,7 +52,7 @@ How these were chosen is documented in [docs/DATASET_COMPARISON.md](docs/DATASET
 | Correlation | Incidents from shared session, request, template, location or service plus time; evidence graph labelled "correlation, not causation" | ✅ |
 | Prediction | OpenStack in-lifecycle early warning and precursor mining; BGL rolling-origin forecasting; relative risk index (not a probability) | ✅ |
 | Root cause and recommendations | Phase localisation and ranked hypotheses with graded support; declared playbook; every recommendation cites evidence | ✅ |
-| AI advisor | Single tool-using agent over stored results (Claude API), plus an offline deterministic mode | ⏳ |
+| AI advisor | Single tool-using agent over stored results (Claude API), plus an offline deterministic mode; grounding check on every answer | ✅ |
 | Dashboard | React + ECharts + Cytoscape; every view backed by API data | 🟡 |
 
 ## Tech stack
@@ -90,7 +91,9 @@ backend\.venv\Scripts\logpulse fetch openstack --archive C:\path\to\OpenStack.ta
 ```
 
 ## Configuration
-Copy `.env.example` to `.env` to override the defaults: data directory, API host and port, download retries, and later `ANTHROPIC_API_KEY`. Never commit `.env`.
+Copy `.env.example` to `.env` to override the defaults: data directory, API host and port, download retries, and the advisor (`LOGPULSE_ADVISOR_MODE`, `LOGPULSE_ADVISOR_MODEL`). Never commit `.env`.
+
+**Claude advisor:** sign in with `ant auth login` (the Anthropic CLI stores a profile the SDK reads), or set `ANTHROPIC_API_KEY` in the environment or `.env`. Without either, the advisor runs offline. Each Claude question costs a few API calls.
 
 ## Running
 ```powershell
@@ -125,6 +128,7 @@ npm --prefix frontend run dev
 | `logpulse evaluate-prediction [id\|all]` | Precision, recall, lift and lead time against labels and the derived target (95 % intervals) |
 | `logpulse rca [id\|all]` | Rank root-cause hypotheses per incident and derive recommendations |
 | `logpulse evaluate-rca [id\|all]` | BGL hit rates against labelled alert categories with baselines; OpenStack labelled-instance listing |
+| `logpulse ask <id> "question" [--mode auto\|claude\|offline]` | Ask the advisor; prints the answer, the tools used and the grounding check |
 | `logpulse serve` | Run the API |
 
 ## Testing

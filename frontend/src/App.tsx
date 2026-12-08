@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from "react-router";
+import { AdvisorPage } from "./pages/AdvisorPage";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { DatasetsPage } from "./pages/DatasetsPage";
@@ -9,15 +10,6 @@ import { PredictionPage } from "./pages/PredictionPage";
 import { RecommendationsPage } from "./pages/RecommendationsPage";
 import { RootCausePage } from "./pages/RootCausePage";
 
-const planned = [
-  {
-    path: "advisor",
-    title: "AI advisor",
-    phase: "Phase 4",
-    description: "Questions answered from stored analysis results.",
-  },
-];
-
 const nav = [
   { path: "/", title: "Overview" },
   { path: "/datasets", title: "Datasets" },
@@ -27,7 +19,7 @@ const nav = [
   { path: "/risk", title: "Prediction & risk" },
   { path: "/root-cause", title: "Root cause" },
   { path: "/recommendations", title: "Recommendations" },
-  ...planned.map((p) => ({ path: `/${p.path}`, title: p.title })),
+  { path: "/advisor", title: "AI advisor" },
 ];
 
 export function App() {
@@ -70,13 +62,7 @@ export function App() {
           <Route path="/risk" element={<PredictionPage />} />
           <Route path="/root-cause" element={<RootCausePage />} />
           <Route path="/recommendations" element={<RecommendationsPage />} />
-          {planned.map((p) => (
-            <Route
-              key={p.path}
-              path={`/${p.path}`}
-              element={<PlannedPage {...p} />}
-            />
-          ))}
+          <Route path="/advisor" element={<AdvisorPage />} />
           <Route
             path="*"
             element={

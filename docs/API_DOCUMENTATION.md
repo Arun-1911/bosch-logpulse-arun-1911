@@ -105,10 +105,16 @@ Anomaly ids are `"{detector}:{unit}"`, e.g. `lifecycle_phase_timing:544fd51c-…
 | `GET /api/datasets/{id}/recommendations` | `RecommendationSummary[]` | One entry per playbook rule: title, kind (preventive / corrective), rationale, highest priority, number of incidents, up to 20 incident ids and the highest-priority `Recommendation` in full (actions, `triggered_by` evidence starting with the incident, `incident_id`, `hypothesis_id`, `playbook_id`, `priority`, `matched_on`) |
 | `GET /api/datasets/{id}/evaluation/rca` | `RcaEvaluation` | BGL: `RcaScore` per method (first-ranked, any of top 3, two baselines): incidents scored and hits with 95 % Clopper–Pearson. OpenStack: `checks` (labelled instance → first-ranked hypothesis of its incident; not scored, as the fault is undocumented). Notes. `404` until `logpulse evaluate-rca` has run, or if the analysis was rerun with another config |
 
+### AI advisor (Phase 4b)
+Answers come only from eight read-only tools over stored results, bound to the request's dataset. Every answer is checked before it is returned; the check is part of the response.
+
+| Endpoint | Request / response | What it does |
+|---|---|---|
+| `GET /api/advisor/status` | `AdvisorStatus` | Whether Claude API credentials were found (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or an `ant auth login` profile), the model, the default mode, the tools and notes |
+| `POST /api/advisor/ask` | body `{dataset_id, question (3–1000 chars), mode?: auto\|claude\|offline}` → `AdvisorAnswer` | Answers one question. `answer` is plain text with `[kind:ref]` citation markers; `citations` lists the valid ones (id, kind, ref, label, tool); `tool_calls` lists every tool call with its input; `grounding` = `{passed, cited, invalid_citations, unsupported_numbers, uncited}`; `refused` is true when the stored results cannot answer; `mode` is what actually answered, and `fallback_reason` says why Claude was not used (no credentials, API error). Unknown dataset `404`; extra fields or a too-short question `422` |
+
 ## Planned (later phases)
-These endpoints are not implemented yet. Each will be documented here when it lands, with its response model.
 
 | Endpoint | Phase | Purpose |
 |---|---|---|
-| `GET /api/datasets/{id}/evaluation` | 3–5 | Metrics with confidence intervals |
-| `POST /api/advisor/ask` | 4 | Natural-language questions answered from stored results, with citations |
+| `GET /api/datasets/{id}/evaluation` | 5 | All metrics with confidence intervals in one response |

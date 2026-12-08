@@ -75,7 +75,10 @@
 | Re-correlation clears analyses; evaluation refuses another config | `test_recorrelating_clears_analyses_and_stale_config_is_refused` | ✅ |
 | RCA code never mentions `ground_truth` | `test_analysis_code_never_reads_labels` (now includes `rca`, `recommend`) | ✅ |
 | Root-cause API, 404 / 422; page states, ruled-out list, baseline marking | `test_api_serves_analyses_and_recommendations`, `RootCausePage.test.tsx` | ✅ |
-| Advisor refuses claims without evidence | Advisor tests | ⏳ Phase 4 |
+| Advisor refuses claims without evidence | `test_offline_refuses_what_the_results_cannot_answer` (CPU, other dataset, off-topic, unknown incident), `test_missing_evaluation_is_said_not_invented`, `test_answer_without_citations_fails_unless_it_is_a_refusal` | ✅ Phase 4b |
+| Advisor answers cite only items a tool returned, and numbers come from tool results | `test_offline_answers_are_grounded_and_cite_real_items` (10 question types), `test_invented_citation_and_number_are_flagged`, grounding unit tests (rounding, %, units, ranges, ids not read as numbers) | ✅ Phase 4b |
+| Claude loop request shape, tool round trips, errors and fallback | Real SDK over `httpx2.MockTransport`: strict tools, effort, server-side fallback beta, `is_error` tool results, refusal stop reason, 401 → offline fallback | ✅ Phase 4b (not run against the live API) |
+| Advisor never reads labels | Label-leakage test covers the `advisor` package | ✅ Phase 4b |
 
 ## Template accuracy (Phase 3b, measured 2026-12-07)
 Grouping accuracy (GA) and F1 grouping accuracy (FGA) against the LogHub 2k annotations. Results are identical for the original and the corrected annotation sets, and for the isolated 2k run and the full-run ids on the same lines. All 2,000 annotated lines of each dataset matched a stored event on timestamp + message.
@@ -199,3 +202,4 @@ Or run each part on its own:
 | 2026-12-07 (GitHub CI, Phase 3e) | Run 47883907061 on `develop` (and 47883906727 on `feature/prediction`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
 | 2026-12-07 (Phase 4a, local) | 170 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 40 passed; typecheck clean | Vite production build OK |
 | 2026-12-07 (GitHub CI, Phase 4a) | Run 47890303049 on `develop` (and 47890302282 on `feature/rca`): backend and frontend jobs green. Real-data tests skip in CI. | – | – | – |
+| 2026-12-08 (Phase 4b, local) | 210 passed, 0 failed, incl. 4 real-data tests; ruff clean | 95 % of `logpulse` | 43 passed; typecheck clean | Vite production build OK |

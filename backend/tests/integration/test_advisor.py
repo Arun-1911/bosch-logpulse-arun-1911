@@ -1,0 +1,253 @@
+"""Advisor on the synthetic OpenStack pipeline: offline answers, the Claude loop over a mocked HTTP
+transport (the real SDK serialises requests and parses responses), refusals and the API."""
+
+import json
+
+import anthropic
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from logpulse.advisor.agent import FALLBACK_BETA
+from logpulse.advisor.grounding import REFUSAL
+from logpulse.advisor.service import ask
+from logpulse.api.app import create_app
+from logpulse.cli import app as cli
+from logpulse.config import get_settings
+from logpulse.evaluation.correlation import evaluate_correlation
+from logpulse.evaluation.detection import evaluate_detection
+from logpulse.evaluation.prediction import evaluate_prediction
+from logpulse.evaluation.rca import evaluate_rca
+from logpulse.prediction.pipeline import predict_dataset
+from logpulse.storage import db
+from tests.integration.test_rca import add_split_build, run_pipeline
+from tests.synthetic import write_openstack
+
+pytestmark = pytest.mark.integration
+
+QUESTIONS = [
+    "Give me a summary",
+    "What are the worst incidents?",
+    "What caused the problems?",
+    "What should we do?",
+    "What is the risk of a slow build?",
+    "What is the probability of failure?",
+    "How accurate is the anomaly detection?",
+    "How reliable are the root causes?",
+    "Show me the anomalies",
+    'Which templates contain "Creating image"?',
+]
+
+
+@pytest.fixture(autouse=True)
+def no_credentials(monkeypatch, tmp_path):
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "no-profile"))
+
+
+@pytest.fixture(scope="module")
+def stored(tmp_path_factory):
+    from logpulse.config import Settings
+
+    settings = Settings(data_dir=tmp_path_factory.mktemp("adv") / "data", _env_file=None)
+    write_openstack(settings.raw_dir / "openstack")
+    add_split_build(settings.raw_dir / "openstack")
+    run_pipeline(settings, "openstack")
+    predict_dataset("openstack", settings)
+    for evaluate in (evaluate_detection, evaluate_correlation, evaluate_prediction, evaluate_rca):
+        evaluate("openstack", settings)
+    with db.session(settings.db_path, read_only=True) as con:
+        top = db.first(
+            con.execute("SELECT incident_id FROM root_causes WHERE explained ORDER BY incident_id")
+        )[0]
+    return settings, top
+
+
+def _ask(settings, question, **kw):
+    with db.session(settings.db_path, read_only=True) as con:
+        return ask(con, settings, "openstack", question, **kw)
+
+
+def test_offline_answers_are_grounded_and_cite_real_items(stored):
+    settings, _ = stored
+    with db.session(settings.db_path, read_only=True) as con:
+        incidents = {r[0] for r in con.execute("SELECT incident_id FROM incidents").fetchall()}
+    for q in QUESTIONS:
+        a = _ask(settings, q, mode="offline")
+        assert a.mode == "offline" and a.model is None and not a.refused, (q, a.answer)
+        assert a.grounding.passed and a.grounding.cited > 0, (q, a.grounding, a.answer)
+        assert a.tool_calls and all(c.ok for c in a.tool_calls)
+        for c in a.citations:
+            if c.kind == "incident":
+                assert c.ref in incidents
+
+
+def test_offline_incident_answer_lists_hypotheses_alternatives_and_actions(stored):
+    settings, top = stored
+    a = _ask(settings, f"Why did {top.lower()} happen?", mode="offline")
+    assert a.grounding.passed and [c.tool for c in a.tool_calls] == ["get_incident"]
+    kinds = {c.kind for c in a.citations}
+    assert {"incident", "anomaly", "hypothesis", "recommendation"} <= kinds
+    assert "Checked and ruled out" in a.answer
+    assert "neither p nor the share of the ranking score is the probability" in a.answer
+    assert _ask(settings, f"Why did {top} happen?", mode="offline").answer == a.answer  # deterministic
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("What is the CPU usage on the compute nodes?", "no CPU"),
+        ("How does this compare with BGL?", "never pools"),
+        ("What's the weather like?", "I can answer questions about"),
+        ("Why did INC-0999 happen?", "No incident 'INC-0999'"),
+    ],
+)
+def test_offline_refuses_what_the_results_cannot_answer(stored, question, reason):
+    a = _ask(stored[0], question, mode="offline")
+    assert a.refused and a.answer.startswith(REFUSAL) and reason in a.answer
+    assert a.grounding.passed and a.citations == []
+
+
+def test_missing_evaluation_is_said_not_invented(stored):
+    a = _ask(stored[0], "How accurate is the template parsing?", mode="offline")
+    assert a.refused and "evaluate-templates" in a.answer
+
+
+# --- Claude agent over a mocked HTTP transport -----------------------------------------------------
+
+
+def _message(content, stop_reason, model="claude-opus-5-5"):
+    return {
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": model,
+        "content": content,
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }
+
+
+def _tool_use(tid, name, args):
+    return {"type": "tool_use", "id": tid, "name": name, "input": args}
+
+
+class FakeApi:
+    """Plays scripted Messages API responses and records the requests the SDK sent."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.requests: list[dict] = []
+        self.headers: list[dict] = []
+
+    def handler(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(json.loads(request.content))
+        self.headers.append(dict(request.headers))
+        status, body = self.responses.pop(0)
+        return httpx2.Response(status, json=body)
+
+    def client(self) -> anthropic.Anthropic:
+        http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(self.handler))
+        return anthropic.Anthropic(api_key="test-key", http_client=http, max_retries=0)
+
+
+def test_claude_loop_runs_tools_and_answers_with_checked_citations(stored):
+    settings, top = stored
+    api = FakeApi(
+        (200, _message([_tool_use("tu_1", "get_incident", {"incident_id": top}),
+                        _tool_use("tu_2", "dataset_summary", {})], "tool_use")),
+        (200, _message([{"type": "text", "text": f"{top} is a slow VM build [incident:{top}]."}], "end_turn")),
+    )
+    a = _ask(settings, f"Why did {top} happen?", mode="claude", client=api.client())
+    assert a.mode == "claude" and a.model == "claude-opus-5-5" and a.fallback_reason is None
+    assert [c.tool for c in a.tool_calls] == ["get_incident", "dataset_summary"]
+    first, second = api.requests
+    assert first["model"] == settings.advisor_model and first["fallbacks"] == "default"
+    assert first["output_config"] == {"effort": "medium"} and "OpenStack" in first["system"]
+    assert all(t["strict"] for t in first["tools"]) and len(first["tools"]) == 8
+    assert FALLBACK_BETA in api.headers[0]["anthropic-beta"]
+    results = second["messages"][-1]["content"]
+    assert [r["tool_use_id"] for r in results] == ["tu_1", "tu_2"]
+    assert json.loads(results[0]["content"])["incident"]["cite"] == f"incident:{top}"
+    assert a.grounding.passed and [c.id for c in a.citations] == [f"incident:{top}"]
+
+
+def test_invented_citation_and_number_are_flagged(stored):
+    settings, top = stored
+    api = FakeApi(
+        (200, _message([_tool_use("tu_1", "list_incidents", {"severity": None, "explained_only": False,
+                                                              "limit": 3})], "tool_use")),
+        (200, _message([{"type": "text", "text": f"42 builds failed [incident:{top}] [incident:INC-0999]."}],
+                       "end_turn")),
+    )
+    a = _ask(settings, "What failed?", mode="claude", client=api.client())
+    assert not a.grounding.passed
+    assert a.grounding.invalid_citations == ["incident:INC-0999"]
+    assert a.grounding.unsupported_numbers == ["42"]
+    assert [c.id for c in a.citations] == [f"incident:{top}"]
+
+
+def test_tool_errors_go_back_to_the_model_flagged(stored):
+    settings, _ = stored
+    api = FakeApi(
+        (200, _message([_tool_use("tu_1", "get_incident", {"incident_id": "INC-0999"})], "tool_use")),
+        (200, _message([{"type": "text", "text": f"{REFUSAL}: there is no incident INC-0999."}], "end_turn")),
+    )
+    a = _ask(settings, "Why did INC-0999 happen?", mode="claude", client=api.client())
+    result = api.requests[1]["messages"][-1]["content"][0]
+    assert result["is_error"] is True and "No incident" in result["content"]
+    assert a.refused and a.grounding.passed and not a.tool_calls[0].ok
+
+
+def test_model_refusal_is_reported_as_refusal(stored):
+    api = FakeApi((200, _message([], "refusal")))
+    a = _ask(stored[0], "Something", mode="claude", client=api.client())
+    assert a.mode == "claude" and a.refused and "declined" in a.answer
+
+
+def test_api_failure_falls_back_to_offline(stored):
+    settings, _ = stored
+    api = FakeApi((401, {"type": "error", "error": {"type": "authentication_error", "message": "bad key"}}))
+    a = _ask(settings, "Give me a summary", mode="auto", client=api.client())
+    assert a.mode == "offline" and "AuthenticationError" in a.fallback_reason
+    assert a.grounding.passed and [c.tool for c in a.tool_calls] == ["dataset_summary", "list_incidents"]
+
+
+def test_without_credentials_auto_mode_answers_offline_and_says_why(stored):
+    a = _ask(stored[0], "Give me a summary")
+    assert a.mode == "offline" and "No Claude API credentials" in a.fallback_reason
+
+
+def test_api_ask_and_status(stored):
+    settings, top = stored
+    app = create_app(settings)
+    c = TestClient(app)
+    status = c.get("/api/advisor/status").json()
+    assert status["claude_configured"] is False and status["default_mode"] == "offline"
+    assert len(status["tools"]) == 8
+    r = c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": f"Why did {top} happen?"})
+    body = r.json()
+    assert r.status_code == 200 and body["mode"] == "offline" and body["grounding"]["passed"]
+    assert c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": ""}).status_code == 422
+    assert c.post("/api/advisor/ask", json={"dataset_id": "nope", "question": "hello"}).status_code == 404
+    assert c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": "hi", "x": 1}).status_code == 422
+    api = FakeApi((200, _message([{"type": "text", "text": f"{REFUSAL}: test."}], "end_turn")))
+    app.state.advisor_client = api.client()
+    body = c.post("/api/advisor/ask", json={"dataset_id": "openstack", "question": "anything",
+                                            "mode": "claude"}).json()
+    assert body["mode"] == "claude" and body["refused"]
+
+
+def test_cli_ask(stored, monkeypatch):
+    settings, top = stored
+    monkeypatch.setenv("LOGPULSE_DATA_DIR", str(settings.data_dir))
+    get_settings.cache_clear()
+    try:
+        r = CliRunner().invoke(cli, ["ask", "openstack", f"Why did {top} happen?", "--mode", "offline"])
+        assert r.exit_code == 0 and "grounding passed" in r.output and f"[incident:{top}]" in r.output
+        assert CliRunner().invoke(cli, ["ask", "openstack", "x", "--mode", "nope"]).exit_code == 2
+    finally:
+        get_settings.cache_clear()
