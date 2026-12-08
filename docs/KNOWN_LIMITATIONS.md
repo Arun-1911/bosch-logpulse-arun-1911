@@ -61,11 +61,17 @@ This list is kept current as the project progresses.
 - **The playbook is hand-written.** 15 rules matched on hypothesis kind and keywords in template text. The wording is general operations guidance written for LogPulse, not vendor runbooks; one keyword revision (recorded in `REVISIONS`) fixed over-matching found while reading results, and it changed no ranking.
 - **Retrospective per incident.** Analyses use the whole incident window, so they are available after the incident's last member, not at first alert.
 
+## Agents
+- **The agents are deterministic pipeline stages, not language-model agents.** LangGraph routes between them, stops on a failure and records the run; the analysis itself is the same code the CLI commands run. No LLM decides anything in the pipeline.
+- **Runs start from the CLI.** The API is read-only, so the Agents page shows the graph and the last run but cannot start one. Ingest is not an agent: it needs the raw files and is run first.
+- **Sequential.** Each stage needs the previous one's output, so the graph has no parallel branches; it does not make the pipeline faster.
+
 ## AI advisor
-- **Claude mode has not been run against the live API.** The development machine has no Anthropic credentials. The loop is tested with the real SDK over a mocked HTTP transport (request shape, tool round trips, refusals, errors), so request serialisation is checked, but answer quality with the real model is unmeasured. Without credentials the advisor answers offline and says so.
+- **Claude mode has not been run against the live API.** The development machine has no Anthropic credentials. The advisor graph is tested with the real SDK over a mocked HTTP transport (request shape, tool round trips, refusals, errors, the grounding repair turn), so request serialisation is checked, but answer quality with the real model is unmeasured. Without credentials the advisor answers offline and says so.
 - **The grounding check tests grounding, not truth.** It confirms that cited ids were returned by a tool and that numbers appear in a tool result (allowing rounding, percentages and s → min/h/day conversion). A sentence can still misread a correct number, and numbers 0 and 1, times of day and ranges joined to words are not checked. Failed checks are shown, not hidden.
 - **Offline mode understands a fixed set of question types** by keyword (summary, incidents, one incident, root causes, recommendations, risk, probability, anomalies, templates in quotes, accuracy) and refuses the rest. It does not paraphrase or combine questions.
-- **The advisor evaluation's question set was written by the router's author** (`research/advisor_eval`), so its 48/48 is an upper bound; an independent set would be fairer. Claude mode is not evaluated.
+- **The advisor evaluation's question set was written by the router's author** (`research/advisor_eval`), so its 52/52 is an upper bound; an independent set would be fairer. Claude mode is not evaluated.
+- **One repair, then shown as is.** A Claude answer that fails the grounding check is sent back once with the exact problems; if the second answer also fails, it is shown with the failures listed. The repair adds one model call.
 - **One question at a time.** There is no conversation memory; a follow-up such as "why?" needs the incident named again.
 - **Claude may be slower and costs money per question** (several tool round trips on `claude-opus-5-5`); the tool list and system prompt are cached per dataset to reduce cost.
 

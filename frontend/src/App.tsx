@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes } from "react-router";
 import { AdvisorPage } from "./pages/AdvisorPage";
+import { AgentsPage } from "./pages/AgentsPage";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { DatasetsPage } from "./pages/DatasetsPage";
@@ -20,6 +21,7 @@ const nav = [
   { path: "/root-cause", title: "Root cause" },
   { path: "/recommendations", title: "Recommendations" },
   { path: "/advisor", title: "AI advisor" },
+  { path: "/agents", title: "Agents" },
 ];
 
 export function App() {
@@ -63,6 +65,7 @@ export function App() {
           <Route path="/root-cause" element={<RootCausePage />} />
           <Route path="/recommendations" element={<RecommendationsPage />} />
           <Route path="/advisor" element={<AdvisorPage />} />
+          <Route path="/agents" element={<AgentsPage />} />
           <Route
             path="*"
             element={

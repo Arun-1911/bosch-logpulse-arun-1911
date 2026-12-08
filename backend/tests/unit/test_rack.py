@@ -114,7 +114,7 @@ ANALYSIS_PACKAGES = (
 )
 
 
-@pytest.mark.parametrize("package", [*ANALYSIS_PACKAGES, "advisor", "api"])
+@pytest.mark.parametrize("package", [*ANALYSIS_PACKAGES, "advisor", "api", "agents"])
 def test_labels_are_read_only_in_evaluation(package):
     """Only logpulse/evaluation may name the ground_truth table (ingest writes it, storage defines it)."""
     root = Path(rk.__file__).parents[1] / package

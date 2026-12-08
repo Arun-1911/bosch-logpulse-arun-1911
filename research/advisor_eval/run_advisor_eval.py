@@ -76,6 +76,7 @@ def run(mode: str) -> dict:
                     "as_expected": got == expected,
                     "mode": a.mode,
                     "grounded": a.grounding.passed,
+                    "revisions": a.revisions,
                     "citations": len(a.citations),
                     "invalid_citations": a.grounding.invalid_citations,
                     "unsupported_numbers": a.grounding.unsupported_numbers,
@@ -106,6 +107,15 @@ def summary(result: dict) -> str:
                 f"| {sum(r['grounded'] for r in sub)}/{len(sub)} | {cites} "
                 f"| {statistics.median(r['duration_s'] for r in sub):.3f} s |"
             )
+    if result["mode"] == "claude":
+        rows = [r for rs in result["datasets"].values() for r in rs]
+        fell_back = sum(r["mode"] != "claude" for r in rows)
+        rewritten = sum(r.get("revisions", 0) > 0 for r in rows)
+        lines += [
+            "",
+            f"Answered by Claude: {len(rows) - fell_back}/{len(rows)} (the rest fell back to offline). "
+            f"Rewritten after failing the grounding check: {rewritten}.",
+        ]
     misses = [(ds, r) for ds, rows in result["datasets"].items() for r in rows if not r["as_expected"]]
     if misses:
         lines += ["", "Not as expected:"]
@@ -124,6 +134,11 @@ if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "offline"
     if mode not in ("offline", "claude"):
         sys.exit("usage: run_advisor_eval.py [offline|claude]")
+    if mode == "claude":
+        from logpulse.advisor.service import claude_configured
+
+        if not claude_configured(get_settings()):
+            sys.exit("No Claude credentials: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) first.")
     result = run(mode)
     path = Path(__file__).with_name(f"results_{mode}.json")
     path.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

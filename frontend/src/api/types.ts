@@ -818,6 +818,8 @@ export interface AdvisorAnswer {
   fallback_reason: string | null;
   generated_at: string;
   duration_s: number;
+  revisions: number;
+  trace: string[];
 }
 
 export interface AdvisorStatus {
@@ -825,5 +827,52 @@ export interface AdvisorStatus {
   model: string;
   default_mode: "claude" | "offline";
   tools: { name: string; description: string }[];
+  notes: string[];
+}
+
+// --- Agents (LangGraph orchestration of the pipeline stages) ---
+
+export interface AgentStep {
+  agent: string;
+  role: string;
+  status: "ok" | "failed" | "skipped";
+  reads_labels: boolean;
+  command: string;
+  started_at: string;
+  duration_s: number;
+  summary: string;
+}
+
+export interface AgentRun {
+  dataset_id: string;
+  started_at: string;
+  finished_at: string;
+  status: "ok" | "failed";
+  evaluate: boolean;
+  start_from: string;
+  steps: AgentStep[];
+  path: string[];
+  notes: string[];
+}
+
+export interface AgentNode {
+  id: string;
+  role: string;
+  reads_labels: boolean;
+  command: string | null;
+}
+
+export interface AgentEdge {
+  source: string;
+  target: string;
+  conditional: boolean;
+}
+
+export interface AgentGraphView {
+  dataset_id: string;
+  nodes: AgentNode[];
+  edges: AgentEdge[];
+  mermaid: string;
+  last_run: AgentRun | null;
   notes: string[];
 }

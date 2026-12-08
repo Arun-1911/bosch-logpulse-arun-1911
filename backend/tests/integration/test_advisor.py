@@ -186,33 +186,45 @@ def test_claude_loop_runs_tools_and_answers_with_checked_citations(stored):
     assert a.grounding.passed and [c.id for c in a.citations] == [f"incident:{top}"]
 
 
-def test_invented_citation_and_number_are_flagged(stored):
-    settings, top = stored
-    api = FakeApi(
-        (
-            200,
-            _message(
-                [
-                    _tool_use(
-                        "tu_1", "list_incidents", {"severity": None, "explained_only": False, "limit": 3}
-                    )
-                ],
-                "tool_use",
-            ),
-        ),
-        (
-            200,
-            _message(
-                [{"type": "text", "text": f"42 builds failed [incident:{top}] [incident:INC-0999]."}],
-                "end_turn",
-            ),
-        ),
+def _list_then(top, *texts):
+    listing = _tool_use("tu_1", "list_incidents", {"severity": None, "explained_only": False, "limit": 3})
+    return FakeApi(
+        (200, _message([listing], "tool_use")),
+        *[(200, _message([{"type": "text", "text": t}], "end_turn")) for t in texts],
     )
+
+
+def test_invented_citation_and_number_are_flagged_after_one_repair(stored):
+    settings, top = stored
+    bad = f"42 builds failed [incident:{top}] [incident:INC-0999]."
+    api = _list_then(top, bad, bad)
     a = _ask(settings, "What failed?", mode="claude", client=api.client())
+    assert a.mode == "claude" and a.revisions == 1
+    assert a.trace == ["claude", "tools", "claude", "check", "repair", "claude", "check"]
     assert not a.grounding.passed
     assert a.grounding.invalid_citations == ["incident:INC-0999"]
     assert a.grounding.unsupported_numbers == ["42"]
     assert [c.id for c in a.citations] == [f"incident:{top}"]
+
+
+def test_a_failed_answer_goes_back_with_its_problems_and_the_fix_passes(stored):
+    settings, top = stored
+    api = _list_then(
+        top, "42 builds failed [incident:INC-0999].", f"{top} is the first incident [incident:{top}]."
+    )
+    a = _ask(settings, "What failed?", mode="claude", client=api.client())
+    assert a.grounding.passed and a.revisions == 1 and a.answer.startswith(top)
+    note = api.requests[2]["messages"][-1]
+    assert note["role"] == "user" and "incident:INC-0999" in note["content"] and "42" in note["content"]
+    assert api.requests[2]["messages"][:-1] == [*api.requests[1]["messages"], api.requests[2]["messages"][-2]]
+    assert len(api.requests) == 3
+
+
+def test_a_grounded_answer_is_not_sent_back(stored):
+    settings, top = stored
+    api = _list_then(top, f"{top} is the first incident [incident:{top}].")
+    a = _ask(settings, "What failed?", mode="claude", client=api.client())
+    assert a.grounding.passed and a.revisions == 0 and len(api.requests) == 2
 
 
 def test_tool_errors_go_back_to_the_model_flagged(stored):
