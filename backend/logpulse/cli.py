@@ -197,6 +197,39 @@ def evaluate_detection_cmd(
                     f"  {r.protocol} {r.detector:26s} {r.segment:24s} alerts {a.k}/{a.n} "
                     f"({1000 * (a.value or 0):.1f} per 1,000, unlabelled)"
                 )
+        if ds == "bgl":
+            _echo_rack_evaluation(s)
+
+
+def _echo_risk_tiers(s, ds: str) -> None:  # noqa: ANN001
+    from logpulse.domain.models import RiskTierRun
+    from logpulse.risk.pipeline import ARTIFACT
+
+    with db.session(s.db_path, read_only=True) as con:
+        run = db.get_artifact(con, ds, ARTIFACT, RiskTierRun)
+    if run is not None:
+        tiers = ", ".join(f"{k} {run.counts.get(k, 0)}" for k in ("High", "Med", "Low"))
+        raised = sum(t.tier_now != t.tier for t in run.tiers)
+        typer.echo(f"  risk tiers: {tiers} ({raised} raised later as racks joined; config {run.config_hash})")
+
+
+def _echo_rack_evaluation(s) -> None:  # noqa: ANN001
+    from logpulse.domain.models import RackEvaluation
+    from logpulse.evaluation.detection import RACK_ARTIFACT
+
+    with db.session(s.db_path, read_only=True) as con:
+        rev = db.get_artifact(con, "bgl", RACK_ARTIFACT, RackEvaluation)
+    if rev is None:
+        return
+    typer.echo(f"  per-rack scoring (split {rev.split:%Y-%m-%d %H:%M}, config {rev.rack_config_hash}):")
+    for r in rev.scores:
+        f = lambda v: "-" if v is None else f"{v:.3f}"  # noqa: E731
+        typer.echo(
+            f"    {r.period:9s} {r.method:24s} window F1 {f(r.window_f1)} (P {f(r.window_precision)} "
+            f"R {f(r.window_recall)})  moments/day {f(r.alert_moments_per_day)} detected "
+            f"{f(r.moments_detected)} early {f(r.warned_early)} right {f(r.alerts_right)}"
+            + ("  [uses labels: comparison]" if r.uses_labels else "")
+        )
 
 
 @app.command()
@@ -220,6 +253,7 @@ def correlate(dataset: Annotated[str, typer.Argument(help="dataset id, or 'all'"
         )
         for b, n in run.basis_counts.items():
             typer.echo(f"  {b:20s} {n:6,} links")
+        _echo_risk_tiers(s, ds)
         for k, n in run.hub_keys_excluded.items():
             typer.echo(f"  excluded hub request {k} ({n:,} sessions)")
 

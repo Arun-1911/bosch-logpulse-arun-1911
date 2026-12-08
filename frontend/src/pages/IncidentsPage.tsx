@@ -19,6 +19,8 @@ const BASES = [
   "shared_location",
   "same_service",
   "temporal_proximity",
+  "time_chain",
+  "same_rack",
 ];
 
 export function IncidentsPage() {
@@ -31,8 +33,9 @@ export function IncidentsPage() {
             Incidents &amp; correlation
           </h1>
           <p className="text-sm text-slate-500">
-            Anomalies grouped by shared VM, request, template or location. Every
-            link says why it exists; links are correlation, not causation.
+            Anomalies grouped by shared VM, request, template or location (BGL
+            rack alerts: by time on the machine). Every link says why it exists;
+            links are correlation, not causation.
           </p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
@@ -94,7 +97,14 @@ function RunFacts({ r }: { r: CorrelationRun }) {
             [
               "Anomalies grouped",
               fmtInt(r.anomalies_grouped),
-              `${fmtInt(r.baseline_anomalies_excluded)} baseline findings not grouped`,
+              [
+                `${fmtInt(r.baseline_anomalies_excluded)} baseline findings`,
+                r.comparison_anomalies_excluded
+                  ? `${fmtInt(r.comparison_anomalies_excluded)} comparison-detector anomalies`
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" and ") + " not grouped",
             ],
             [
               "Incidents",

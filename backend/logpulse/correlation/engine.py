@@ -90,3 +90,57 @@ def group(members: list[Member], gap_s: float) -> list[tuple[list[Member], list[
         out.append(([members[i] for i in idx], clinks))
     out.sort(key=lambda c: min(m.anomaly.detected_at or m.anomaly.start_ts for m in c[0]))
     return out
+
+
+def rack_chain(
+    members: list[Member], gap_s: float, same_rack_s: float
+) -> list[tuple[list[Member], list[CorrelationLink]]]:
+    """BGL rack alerts, grouped by Meghna Mandawra's Agent 3 rule: an alert joins the running incident when it
+    starts at most ``gap_s`` after the latest end so far (any rack), or at most ``same_rack_s`` after the
+    previous alert on its own rack ends. Time only, so the links say so (``time_chain``, ``same_rack``)."""
+    order = sorted(
+        range(len(members)), key=lambda i: (members[i].anomaly.start_ts, members[i].anomaly.anomaly_id)
+    )
+    parent = list(range(len(members)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    gap, same = timedelta(seconds=gap_s), timedelta(seconds=same_rack_s)
+    links: list[tuple[int, int, list[str]]] = []
+    run_end, run_last = None, -1  # latest end in the running chain and the member that holds it
+    last_on_rack: dict[str | None, int] = {}
+    for i in order:
+        a = members[i].anomaly
+        if run_end is not None and a.start_ts - run_end <= gap:
+            links.append((run_last, i, ["time_chain"]))
+            parent[find(i)] = find(run_last)
+        j = last_on_rack.get(a.component)
+        if j is not None and a.start_ts - members[j].anomaly.end_ts <= same and find(i) != find(j):
+            links.append((j, i, ["same_rack"]))
+            parent[find(i)] = find(j)
+        if run_end is None or a.start_ts - run_end > gap or a.end_ts >= run_end:
+            run_end, run_last = a.end_ts, i  # a new chain starts here, or this alert now ends latest
+        last_on_rack[a.component] = i
+    comps: dict[int, list[int]] = defaultdict(list)
+    for i in order:
+        comps[find(i)].append(i)
+    out = []
+    for idx in comps.values():
+        inside = set(idx)
+        clinks = [
+            CorrelationLink(
+                source=members[i].anomaly.anomaly_id,
+                target=members[j].anomaly.anomaly_id,
+                basis=b,
+                note=f"{members[i].anomaly.component} -> {members[j].anomaly.component}",
+            )
+            for i, j, b in links
+            if i in inside
+        ]
+        out.append(([members[i] for i in idx], clinks))
+    out.sort(key=lambda c: min(m.anomaly.detected_at or m.anomaly.start_ts for m in c[0]))
+    return out

@@ -9,6 +9,7 @@ from logpulse.analytics.pipeline import analyse_dataset
 from logpulse.api.app import create_app
 from logpulse.cli import app as cli
 from logpulse.config import get_settings
+from logpulse.correlation.config import DEFAULT as CORR_DEFAULT
 from logpulse.correlation.pipeline import correlate_dataset
 from logpulse.detection.pipeline import detect_dataset
 from logpulse.domain.models import Recommendation, RootCauseAnalysis
@@ -36,11 +37,11 @@ def add_split_build(raw):
         path.write_text("\n".join(new) + "\n", encoding="utf-8")
 
 
-def run_pipeline(settings, ds):
+def run_pipeline(settings, ds, corr=CORR_DEFAULT):
     ingest_dataset(ds, settings)
     analyse_dataset(ds, settings)
     detect_dataset(ds, settings)
-    correlate_dataset(ds, settings)
+    correlate_dataset(ds, settings, corr)
     return rca_dataset(ds, settings)
 
 
@@ -53,6 +54,15 @@ def openstack(settings):
 
 @pytest.fixture
 def bgl(settings):
+    """Older BGL path: rack grouping switched off, so the window detectors' anomalies form the incidents."""
+    write_bgl(settings.raw_dir / "bgl", burst_hour=400)
+    return settings, run_pipeline(settings, "bgl", replace(CORR_DEFAULT, rack_detector="(off)"))
+
+
+@pytest.fixture
+def bgl_racks(settings):
+    """Default BGL path: rack alerts grouped. The recurring alert episodes after the rack detector's split
+    log the TLB template; the one-off burst before the split keeps that template from counting as routine."""
     write_bgl(settings.raw_dir / "bgl", burst_hour=400)
     return settings, run_pipeline(settings, "bgl")
 
@@ -122,7 +132,12 @@ def test_openstack_evaluation_lists_labelled_instances_without_scoring(openstack
 def test_bgl_points_at_the_labelled_failure_type(bgl):
     settings, run = bgl
     assert run.incidents > 0 and run.explained > 0
-    tlb = [h for a in _analyses(settings, "bgl") for h in a.hypotheses if "TLB" in h.detail]
+    tlb = [
+        h
+        for a in _analyses(settings, "bgl")
+        for h in a.hypotheses
+        if "TLB" in h.detail and h.kind != "first_failure"  # rack alerts are mixed in when grouping is off
+    ]
     assert tlb and all(h.component == "KERNEL" for h in tlb)
     assert any(h.rank == 1 and h.location == "R02-M1-N0-C:J12-U11" for h in tlb)  # the burst's single node
     assert "BGL-HW-1" in run.playbook_hits
@@ -130,7 +145,26 @@ def test_bgl_points_at_the_labelled_failure_type(bgl):
     by = {s.method: s for s in ev.scores}
     first = by["root-cause analysis, first-ranked hypothesis"]
     assert first.incidents > 0 and first.hits.k > 0
-    assert len(ev.scores) == 4 and all(s.incidents == first.incidents for s in ev.scores)
+    template_rows = [s for s in ev.scores if "famil" not in s.method]
+    assert len(template_rows) == 4 and all(s.incidents == first.incidents for s in template_rows)
+
+
+def test_bgl_rack_incident_names_the_first_failure_family(bgl_racks):
+    settings, run = bgl_racks
+    analyses = _analyses(settings, "bgl")
+    ff = [a.hypotheses[0] for a in analyses if any(h.kind == "first_failure" for h in a.hypotheses)]
+    assert ff and run.explained > 0
+    top = ff[0]
+    assert "TLB" in top.detail
+    assert (top.kind, top.component, top.support) == ("first_failure", "memory_cpu", "moderate")
+    assert top.p_value is None and any(e.kind == "event" for e in top.evidence)
+    recs = [r for r in _recs(settings, "bgl") if r.hypothesis_id == top.hypothesis_id]
+    assert recs and recs[0].playbook_id == "BGL-FF-memory_cpu"
+    assert not any("n/a" in act for r in recs for act in r.actions)
+    ev = evaluate_rca("bgl", settings)
+    fam = {s.method: s for s in ev.scores if "famil" in s.method}
+    hit = fam["first-failure family = family of the first alert line on the incident's racks"]
+    assert hit.incidents > 0 and hit.hits.k > 0
 
 
 def test_recorrelating_clears_analyses_and_stale_config_is_refused(openstack):

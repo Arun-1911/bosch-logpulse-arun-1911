@@ -11,6 +11,7 @@ OpenStack labels name 4 instances but no cause, so hypotheses are listed, not sc
 
 from __future__ import annotations
 
+import json
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 
@@ -19,11 +20,44 @@ import duckdb
 from logpulse.config import Settings
 from logpulse.domain.models import Incident, RcaEvaluation, RcaRun, RcaScore, RootCauseAnalysis
 from logpulse.evaluation.detection import rate
+from logpulse.rca.categories import categorize
 from logpulse.rca.config import DEFAULT, RcaConfig
 from logpulse.rca.pipeline import ARTIFACT as RUN_ARTIFACT
 from logpulse.storage import db
 
 ARTIFACT = "rca_evaluation"
+# Meghna Mandawra's map from BGL's alert tags to her message families, by tag meaning (her
+# evaluate_recommendations.py). Used only here, to grade the first_failure hypothesis her way.
+TAG_FAMILY = {
+    **dict.fromkeys(
+        ("KERNDTLB", "KERNSTOR", "KERNMC", "KERNTLBE", "KERNBIT", "KERNPROG", "KERNFLOAT", "MMCS"),
+        "memory_cpu",
+    ),
+    **dict.fromkeys(("APPSEV", "APPREAD", "APPRES", "APPTO"), "io_node_comm"),
+    **dict.fromkeys(("KERNMNTF", "KERNMNT", "APPOUT"), "filesystem"),
+    **dict.fromkeys(("KERNTERM", "KERNRTSP", "KERNRTSA"), "job_abort"),
+    **dict.fromkeys(("KERNREC", "KERNEXT", "APPTORUS"), "interconnect"),
+    **dict.fromkeys(("APPUNAV", "APPBUSY", "APPCHILD", "APPALLOC"), "job_config"),
+    **dict.fromkeys(
+        (
+            "KERNMICRO",
+            "KERNSOCK",
+            "KERNCON",
+            "LINKIAP",
+            "LINKPAP",
+            "LINKDISC",
+            "LINKBLL",
+            "MASABNORM",
+            "MASNORM",
+            "MONNULL",
+            "MONILL",
+        ),
+        "control_network",
+    ),
+    **dict.fromkeys(("KERNPOW", "KERNSERV", "MONPOW"), "power_thermal"),
+    "KERNPAN": "kernel_crash",
+    "KERNNOETH": "ethernet",
+}
 UNLABELLED = "(unlabelled)"
 
 
@@ -129,6 +163,72 @@ def _bgl(
     return scores, notes
 
 
+def _bgl_families(
+    con: duckdb.DuckDBPyConnection, analyses: list[RootCauseAnalysis]
+) -> tuple[list[RcaScore], list[str]]:
+    """Her grading of the first_failure family: the family of the first alert-tagged line on the incident's
+    racks during it (and the majority family), against two label-free baselines."""
+    racks = {
+        i.incident_id: sorted(i.components)
+        for (p,) in con.execute("SELECT payload_json FROM incidents WHERE dataset_id = 'bgl'").fetchall()
+        for i in [Incident.model_validate_json(p)]
+    }
+    harmless = []
+    det = con.execute(
+        "SELECT payload_json FROM artifacts WHERE dataset_id = 'bgl' AND kind = 'detection_run'"
+    ).fetchall()
+    if det:
+        harmless = json.loads(det[0][0])["config"].get("rack_harmless") or []
+    texts = dict(
+        con.execute("SELECT template_id, template FROM templates WHERE dataset_id = 'bgl'").fetchall()
+    )
+    hits: Counter = Counter()
+    n, earlier_first = 0, Counter()
+    for a in sorted(analyses, key=lambda a: a.start_ts):
+        ff = next((h for h in a.hypotheses if h.kind == "first_failure"), None)
+        if ff is None or a.incident_id not in racks:
+            continue
+        rows = con.execute(
+            """SELECT g.category, x.template_id, e.level IN ('ERROR', 'CRITICAL') AS err
+               FROM events e JOIN event_templates x USING (dataset_id, event_seq)
+               LEFT JOIN ground_truth g
+                 ON g.dataset_id = e.dataset_id AND g.unit_id = e.source_file || ':' || e.line_no
+               WHERE e.dataset_id = 'bgl' AND e.ts >= ? AND e.ts < ?
+                 AND regexp_extract(e.host, '^(R[0-9A-Z]{2})', 1) IN (SELECT unnest(?::VARCHAR[]))
+               ORDER BY e.ts, e.event_seq""",
+            [a.start_ts, a.end_ts, racks[a.incident_id]],
+        ).fetchall()
+        tags = [TAG_FAMILY.get(c, "unmapped") for c, _, _ in rows if c]
+        if not tags:
+            continue
+        n += 1
+        first, majority = tags[0], Counter(tags).most_common(1)[0][0]
+        top = Counter(t for c, t, err in rows if err and t not in harmless).most_common(1)
+        top_family = categorize(texts.get(top[0][0], "")).id if top else None
+        hits["ff_first"] += ff.component == first
+        hits["ff_majority"] += ff.component == majority
+        hits["ff_in_set"] += ff.component in set(tags)
+        hits["top_first"] += top_family == first
+        prior = earlier_first.most_common(1)
+        hits["prior_first"] += bool(prior) and prior[0][0] == first
+        earlier_first[first] += 1  # known only after this incident: counts for later ones
+    methods = [
+        ("first-failure family = family of the first alert line on the incident's racks", "ff_first"),
+        ("first-failure family = majority family of those alert lines", "ff_majority"),
+        ("first-failure family is among those alert lines' families", "ff_in_set"),
+        ("baseline: family of the most frequent suspicious template", "top_first"),
+        ("baseline: most common first family among earlier incidents", "prior_first"),
+    ]
+    scores = [RcaScore(method=m, top_k=1, incidents=n, hits=rate(hits[k], n)) for m, k in methods]
+    notes = [
+        f"Family view (Meghna Mandawra's grading): {n} rack incidents with alert lines on their racks during "
+        "them. Alert tags map to her families by tag meaning (TAG_FAMILY); 'first' means the earliest "
+        "alert line. The baselines read no labels except the earlier-incidents one, which uses only "
+        "earlier incidents.",
+    ]
+    return scores, notes
+
+
 def _openstack(con: duckdb.DuckDBPyConnection, analyses: list[RootCauseAnalysis]) -> tuple[dict, list[str]]:
     labelled = [
         r[0]
@@ -182,6 +282,9 @@ def evaluate_rca(dataset_id: str, settings: Settings, cfg: RcaConfig = DEFAULT) 
         checks: dict[str, str] = {}
         if dataset_id == "bgl":
             scores, notes = _bgl(con, analyses)
+            fam_scores, fam_notes = _bgl_families(con, analyses)
+            if fam_scores and fam_scores[0].incidents:
+                scores, notes = scores + fam_scores, notes + fam_notes
         elif dataset_id == "openstack":
             checks, notes = _openstack(con, analyses)
         else:

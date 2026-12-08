@@ -11,7 +11,7 @@ import polars as pl
 from logpulse.config import Settings
 from logpulse.correlation.config import DEFAULT, CorrelationConfig
 from logpulse.correlation.context import Member, build_members, hub_requests
-from logpulse.correlation.engine import group
+from logpulse.correlation.engine import group, rack_chain
 from logpulse.correlation.graph import build_graph
 from logpulse.detection.pipeline import ARTIFACT as DETECTION_RUN
 from logpulse.domain.models import (
@@ -23,6 +23,8 @@ from logpulse.domain.models import (
     Incident,
     Severity,
 )
+from logpulse.risk.pipeline import ARTIFACT as RISK_ARTIFACT
+from logpulse.risk.pipeline import tier_incidents
 from logpulse.storage import db
 
 ARTIFACT = "correlation_run"
@@ -32,6 +34,12 @@ METHOD = (
     "the logging service. Incidents are the connected groups. Grouping is retrospective: an incident "
     "lists every member found over the whole replay; detected_at is its first member's alert time."
 )
+RACK_METHOD = (
+    "BGL per-rack alerts are grouped by time on the machine (Meghna Mandawra's Agent 3 rule): an alert joins "
+    "the running incident when it starts at most {gap} min after the latest end so far on any rack, or at "
+    "most {same} min after the previous alert on its own rack. The origin is the rack whose alert came first "
+    "(several racks at the same minute: simultaneous). The older BGL window detectors are not grouped."
+)
 _RANK = {Severity.LOW: 0, Severity.MEDIUM: 1, Severity.HIGH: 2, Severity.CRITICAL: 3}
 _KIND = {
     "lifecycle_phase_timing": "Slow VM build",
@@ -39,7 +47,38 @@ _KIND = {
     "lifecycle_sequence": "Unusual VM lifecycle",
     "template_burst": "Template burst",
     "new_template": "New log templates",
+    "rack_suspicious_errors": "Suspicious errors",
 }
+
+
+def _racks(members: list[Member]) -> tuple[list[str], list[str]]:
+    """Racks in order of their first alert, and the origin rack(s): those whose alert started first."""
+    first: dict[str, datetime] = {}
+    for m in sorted(members, key=lambda m: m.anomaly.start_ts):
+        first.setdefault(m.anomaly.component or "?", m.anomaly.start_ts)
+    t0 = min(first.values())
+    return list(first), [r for r, t in first.items() if t == t0]
+
+
+def _rack_text(members: list[Member]) -> tuple[str, str]:
+    racks, origin = _racks(members)
+    shown = ", ".join(racks[:4]) + (" …" if len(racks) > 4 else "")
+    if len(origin) == 1:
+        where = f"origin {origin[0]}"
+    elif len(origin) == len(racks):
+        where = "all at the same minute"
+    else:
+        more = " …" if len(origin) > 4 else ""
+        where = f"simultaneous on {len(origin)} racks: " + ", ".join(origin[:4]) + more
+    title = f"Suspicious errors on {len(racks)} rack{'s' if len(racks) > 1 else ''}: {shown} ({where})"
+    serious = sum(m.anomaly.severity in (Severity.HIGH, Severity.CRITICAL) for m in members)
+    span = max(m.anomaly.end_ts for m in members) - min(m.anomaly.start_ts for m in members)
+    summary = (
+        f"{len(members)} rack alert{'s' if len(members) > 1 else ''} ({serious} serious) over "
+        f"{span.total_seconds() / 60:.0f} min; racks in order of first alert: {', '.join(racks[:8])}"
+        f"{' …' if len(racks) > 8 else ''}; {where}."
+    )
+    return title, summary
 
 
 def _title(members: list[Member]) -> str:
@@ -83,6 +122,8 @@ def build_incidents(
             EvidenceRef(kind="template", ref=t, note="involved template")
             for t in sorted({t for m in members for t in m.templates})[:20]
         ]
+        rack = all(a.unit_type == "rack_window" for a in anomalies)
+        title, summary = _rack_text(members) if rack else (_title(members), _summary(members, links, gap_s))
         out.append(
             Incident(
                 incident_id=f"INC-{n:04d}",
@@ -91,8 +132,8 @@ def build_incidents(
                 end_ts=max(a.end_ts for a in anomalies),
                 detected_at=min((a.detected_at for a in anomalies if a.detected_at), default=None),
                 severity=sev,
-                title=_title(members),
-                summary=_summary(members, links, gap_s),
+                title=title,
+                summary=summary,
                 anomaly_ids=[a.anomaly_id for a in anomalies],
                 services=sorted({a.service for a in anomalies if a.service}),
                 components=sorted({a.component for a in anomalies if a.component}),
@@ -124,10 +165,18 @@ def correlate_dataset(
             for (_, p), b in zip(rows, is_base, strict=True)
             if cfg.include_baselines or not b
         ]
+        rack_mode = dataset_id == "bgl" and any(a.detector == cfg.rack_detector for a in anomalies)
+        excluded = 0
+        if rack_mode:
+            excluded = sum(a.detector != cfg.rack_detector for a in anomalies)
+            anomalies = [a for a in anomalies if a.detector == cfg.rack_detector]
         hubs = hub_requests(con, dataset_id, cfg)
         members = build_members(con, dataset_id, anomalies, set(hubs), cfg)
         gap = cfg.link_gap_s(dataset_id)
-        groups = group(members, gap)
+        if rack_mode:
+            groups = rack_chain(members, cfg.rack_gap_min * 60, cfg.same_rack_min * 60)
+        else:
+            groups = group(members, gap)
         incidents = build_incidents(dataset_id, groups, gap)
         records = []
         for inc, (ms, links) in zip(incidents, groups, strict=True):
@@ -170,9 +219,10 @@ def correlate_dataset(
             config_hash=cfg.config_hash,
             config=cfg.as_dict(),
             detection_config_hash=det.config_hash,
-            method=METHOD,
+            method=RACK_METHOD.format(gap=cfg.rack_gap_min, same=cfg.same_rack_min) if rack_mode else METHOD,
             anomalies_grouped=len(anomalies),
             baseline_anomalies_excluded=0 if cfg.include_baselines else sum(is_base),
+            comparison_anomalies_excluded=excluded,
             incidents=len(incidents),
             multi_anomaly_incidents=sum(len(i.anomaly_ids) > 1 for i in incidents),
             basis_counts=dict(sorted(basis_counts.items())),
@@ -180,4 +230,11 @@ def correlate_dataset(
             duration_s=round(time.perf_counter() - started, 2),
         )
         db.put_artifact(con, dataset_id, ARTIFACT, run)
+        tiers = tier_incidents(con, dataset_id, incidents, cfg.config_hash) if rack_mode else None
+        if tiers is not None:
+            db.put_artifact(con, dataset_id, RISK_ARTIFACT, tiers)
+        else:
+            con.execute(
+                "DELETE FROM artifacts WHERE dataset_id = ? AND kind = ?", [dataset_id, RISK_ARTIFACT]
+            )
     return run

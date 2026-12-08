@@ -187,12 +187,15 @@ def contention_test(
 
 
 def rank(hypotheses: list[Hypothesis], cfg: RcaConfig) -> tuple[list[Hypothesis], list[Hypothesis]]:
-    """Data-quality explanations first, then by score. Returns (supported and ranked, considered)."""
+    """Data quality first, then the BGL first-failure family, then by score.
+
+    Returns (supported and ranked, considered)."""
     supported = [h for h in hypotheses if h.support != "not_supported"]
     considered = [h for h in hypotheses if h.support == "not_supported"]
     supported.sort(  # gaps first; ties (scores can saturate) go to the earliest signal
         key=lambda h: (
             h.kind != "collection_gap",
+            h.kind != "first_failure",  # BGL rack incidents: the declared first-failure rule leads
             -(h.score or 0.0),
             h.first_seen or datetime.max,
             h.hypothesis_id,

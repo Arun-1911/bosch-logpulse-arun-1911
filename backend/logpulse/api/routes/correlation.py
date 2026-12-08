@@ -16,15 +16,24 @@ from logpulse.domain.models import (
     CorrelationRun,
     IncidentDetail,
     IncidentPage,
+    RiskTierRun,
     Severity,
 )
 from logpulse.evaluation.correlation import ARTIFACT as EVALUATION
+from logpulse.risk.pipeline import ARTIFACT as RISK
 from logpulse.storage import db
 
 router = APIRouter(prefix="/datasets/{dataset_id}", tags=["correlation"])
 Con = Annotated[duckdb.DuckDBPyConnection, Depends(read_db)]
 Basis = Literal[
-    "same_session", "same_request", "shared_template", "shared_location", "same_service", "temporal_proximity"
+    "same_session",
+    "same_request",
+    "shared_template",
+    "shared_location",
+    "same_service",
+    "temporal_proximity",
+    "time_chain",
+    "same_rack",
 ]
 
 
@@ -93,3 +102,17 @@ def evaluation(dataset_id: str, con: Con) -> CorrelationEvaluation:
             f"Run: logpulse evaluate-correlation {dataset_id}",
         )
     return ev
+
+
+@router.get("/risk-tiers", response_model=RiskTierRun)
+def risk_tiers(dataset_id: str, con: Con) -> RiskTierRun:
+    """Low / Med / High tier per BGL rack incident, with its reasons (a table lookup, not a probability)."""
+    _run(con, dataset_id)
+    run = db.get_artifact(con, dataset_id, RISK, RiskTierRun)
+    if run is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No risk tiers for '{dataset_id}': they exist only for BGL rack incidents. "
+            f"Run: logpulse correlate {dataset_id}",
+        )
+    return run

@@ -47,7 +47,7 @@ test("4. incident INC-0003 with its grouping reasons and evidence graph", async 
   await expect(page.getByTestId("graph-table")).toBeVisible();
 });
 
-test("5. root cause of INC-0003 and INC-0008, BGL below baseline", async ({ page }) => {
+test("5. root cause of INC-0003 and INC-0008, BGL family above and template below baseline", async ({ page }) => {
   await page.goto("/root-cause?ds=openstack&incident=INC-0003");
   const detail = page.getByTestId("rca-detail");
   await expect(detail).toContainText("22.4-34.6 s against a typical 13.1 s");
@@ -58,8 +58,9 @@ test("5. root cause of INC-0003 and INC-0008, BGL below baseline", async ({ page
   await expect(page.getByTestId("rca-detail")).toContainText("missing data, not a slow build");
   await page.goto("/root-cause?ds=bgl");
   const ev = page.getByTestId("rca-evaluation");
-  await expect(ev).toContainText("22/96");
-  await expect(ev).toContainText("50/96");
+  await expect(ev).toContainText("87/134");
+  await expect(ev).toContainText("23/134");
+  await expect(ev).toContainText("85/134");
 });
 
 test("6. prediction: OpenStack early warning, BGL without skill, precursor", async ({ page }) => {
@@ -92,6 +93,7 @@ test("7. advisor: grounded answer, chip to the incident, refusal, no probability
   await page.goto("/advisor?ds=bgl");
   await ask("How accurate is the root-cause analysis?");
   const bgl = page.getByTestId("answer");
-  await expect(bgl).toContainText("22/96");
-  await expect(bgl).toContainText("50/96");
+  await expect(bgl).toContainText("87/134");
+  await expect(bgl).toContainText("23/134");
+  await expect(bgl).toContainText("85/134");
 });

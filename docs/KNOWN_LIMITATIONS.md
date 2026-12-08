@@ -38,7 +38,9 @@ This list is kept current as the project progresses.
 - **The request fan-out limit (5) was set after seeing the data** (one context id in 2,066 sessions). Any value from 2 to 2,065 gives the same result.
 - **BGL windows touch many midplanes.** A new-template window can involve nodes on several racks, so "shared location" links fairly easily; the largest BGL incident spans 5 anomalies over 3 hours.
 - **Grouping is retrospective.** An incident shows all members found over the whole replay; a live system would have seen it grow over time. Only `detected_at` is a causal quantity.
-- **Single-anomaly incidents are kept** (126 of 152 on BGL), so the reduction from anomalies to incidents is modest (1.26 on BGL, 2.4 on the OpenStack abnormal slice).
+- **Single-anomaly incidents are kept** (56 of 187 on BGL), and on OpenStack the reduction from anomalies to incidents is modest (2.4 on the abnormal slice).
+- **BGL rack grouping is by time only.** Alerts within 60 min chain into one incident whatever their racks, so a machine-wide event becomes one incident of up to 64 racks. The 60-min gap is Meghna Mandawra's, chosen on her training period against failure episodes (labels); it is used unchanged here.
+- **BGL risk tiers separate the outcome only modestly.** Escalation rises from Low 32 % to Med 39 % to High 45 %; the tiers are a triage order, not a forecast, and not a probability.
 
 ## Prediction
 - **No skill on BGL against the labels.** At the UI threshold (risk ≥ 90), precision 0.10 against a base rate of 0.11 (lift 0.94); no threshold beats the persistence baseline. Only the label-free target is predicted better than chance (lift 1.75).
@@ -50,7 +52,7 @@ This list is kept current as the project progresses.
 - **No OpenStack precursor screen.** With 5 positive builds a template-level test has no statistical power.
 
 ## Root cause and recommendations
-- **Below simple baselines on BGL.** The first-ranked hypothesis points at the labelled alert category in 22/96 incidents; the most frequent ERROR/CRITICAL template does so in 50/96. The ranking rewards surprise (rare templates logged unusually often), while BGL labels follow severity. Re-ranking on the labels would tune on them, so it was not done.
+- **Below simple baselines on BGL at the template level.** The first-ranked hypothesis's template points at the labelled alert category in 23/134 incidents; the most frequent ERROR/CRITICAL template does so in 85/134. At the family level (the ported first-failure family) it is above its baselines, 87/134 against 62/134 and 56/134. The family table is declared from BGL message meanings, not learned. Re-ranking on the labels would tune on them, so it was not done.
 - **OpenStack causes cannot be verified.** The labels name 4 anomalous instances, not the injected fault. The analysis localises all of them to the boot phase (image creation and domain start), which is consistent but unconfirmed.
 - **p-values are approximations, not calibrated.** Template tests use the burst detector's negative binomial / Poisson tail with a Bonferroni factor; phase delays use a normal tail of a robust z. Very large bursts saturate at the 1e-300 floor, where ties are broken by time. `weight` is a share of the ranking score, not a probability of being the cause.
 - **Associations, not causes.** A hypothesis says what was unusual around the incident compared with earlier data. Templates that co-occur with the real cause rank alongside it.

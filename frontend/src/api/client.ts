@@ -14,6 +14,8 @@ import type {
   PredictionRun,
   RiskSeries,
   CorrelationEvaluation,
+  RackEvaluation,
+  RiskTierRun,
   CorrelationRun,
   IncidentDetail,
   IncidentPage,
@@ -169,6 +171,10 @@ export const api = {
       `${ds(datasetId)}/incidents/${encodeURIComponent(incidentId)}`,
       signal,
     ),
+  riskTiers: (datasetId: string, signal?: AbortSignal) =>
+    getJson<RiskTierRun>(`${ds(datasetId)}/risk-tiers`, signal),
+  rackEvaluation: (datasetId: string, signal?: AbortSignal) =>
+    getJson<RackEvaluation>(`${ds(datasetId)}/evaluation/rack`, signal),
   correlationEvaluation: (datasetId: string, signal?: AbortSignal) =>
     getJson<CorrelationEvaluation>(
       `${ds(datasetId)}/evaluation/correlation`,

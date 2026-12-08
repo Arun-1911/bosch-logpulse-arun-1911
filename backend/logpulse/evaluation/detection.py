@@ -33,6 +33,7 @@ from logpulse.storage import db
 from logpulse.templates.miner import config_for
 
 ARTIFACT = "detection_evaluation"
+RACK_ARTIFACT = "rack_evaluation"
 PROTOCOLS = {
     "P1": "Causal replay in global time order; every baseline uses only data logged before the decision; "
     "nothing is scored during the warm-up. The primary protocol for all claims.",
@@ -348,12 +349,30 @@ def _bgl(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, ANN202
         for u in units
     }
     fps = _false_positives(stored, ("template_burst", "new_template"), "BGL.log", units, positives, adjacent)
+    # Rack detector: alerts are stored only after its calibration split, so score every detector again on
+    # the hourly bins after that split, side by side.
+    split = run.config.get("rack_split")
+    if split and "rack_suspicious_errors" in stored:
+        after = {u for u in units if u >= split[:13]}
+        rack_bins: set[str] = set()
+        for p in stored["rack_suspicious_errors"].values():
+            b = datetime.fromisoformat(bin_of(datetime.fromisoformat(p["start_ts"])))
+            while b < datetime.fromisoformat(p["end_ts"]):
+                rack_bins.add(b.isoformat())
+                b += step
+        sets_after = sets | {"rack_suspicious_errors": rack_bins}
+        seg = f"BGL.log after {split[:10]}"
+        for det, flagged in sets_after.items():
+            scores.append(score_units("P1", det, "window", seg, after, positives, set(flagged)))
     notes = [
         f"Units are active {secs}-second bins after a warm-up of {warm} bins; a bin is positive if it "
         "contains at least one alert-tagged line. Episodes group alert lines less than one hour apart.",
         "BGL alert tags are line-level; many alert lines are also FATAL-level, so the ERROR/CRITICAL "
         "baseline is strong here. Both are reported so the comparison is visible.",
         "Detectors never read the alert column: it is stripped from the stored text at ingestion.",
+        "rack_suspicious_errors (ported from Meghna Mandawra's Agent 2) stores alerts only after its "
+        "calibration split; the 'after' rows score every detector on those hours only. Its own per-rack "
+        "scoring is the rack_evaluation artifact.",
         *REVISIONS,
     ]
     return scores, [], [], fps, notes, None
@@ -393,4 +412,8 @@ def evaluate_detection(
             notes=notes,
         )
         db.put_artifact(con, dataset_id, ARTIFACT, ev)
+        if dataset_id == "bgl" and run.config.get("rack_config_hash"):
+            from logpulse.evaluation.rack import evaluate_racks
+
+            db.put_artifact(con, dataset_id, RACK_ARTIFACT, evaluate_racks(con))
     return ev

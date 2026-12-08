@@ -23,6 +23,7 @@ from logpulse.detection.windows import WindowMatrix, load_windows
 from logpulse.domain.models import (
     Anomaly,
     CorrelationRun,
+    DetectionRun,
     EvidenceRef,
     Hypothesis,
     Incident,
@@ -30,6 +31,7 @@ from logpulse.domain.models import (
     Recommendation,
     RootCauseAnalysis,
 )
+from logpulse.rca import categories as cat
 from logpulse.rca import engine
 from logpulse.rca.config import DEFAULT, NOTES, PHASE_SPANS, RcaConfig
 from logpulse.recommend.engine import recommend
@@ -76,6 +78,9 @@ class _Context:
             ).fetchall()
         )
         self.win: WindowMatrix = load_windows(con, dataset_id)
+        det = db.get_artifact(con, dataset_id, "detection_run", DetectionRun)
+        self.rack = det is not None and "rack_harmless" in det.config  # the per-rack detector ran
+        self.harmless: list[str] = det.config["rack_harmless"] if self.rack else []
         self.lifecycles: list[Lifecycle] = []
         self.by_instance: dict[str, Lifecycle] = {}
         self.phase_tests: dict[str, list[engine.PhaseTest]] = defaultdict(list)
@@ -213,6 +218,62 @@ def _template_hypothesis(
         ]
         + [EvidenceRef(kind="metric", ref="count_vs_expected", note=f"{t.count} vs {t.expected:.1f}")],
     )
+
+
+# --- BGL rack incidents: first failure (Meghna Mandawra's Agent 5 rule) ----------------------------------
+
+
+def _first_failure_hypothesis(ctx: _Context, inc: Incident, next_id: Callable[[], str]) -> list[Hypothesis]:
+    """The message family of the incident's earliest cause among its biggest suspicious-line threads."""
+    racks = sorted(inc.components)
+    rows = ctx.con.execute(
+        """SELECT x.template_id, count(*) AS n,
+                  count(DISTINCT regexp_extract(e.host, '^(R[0-9A-Z]{2})', 1)) AS racks,
+                  min(e.ts) AS first, arg_min(e.event_seq, (e.ts, e.event_seq)) AS first_seq
+           FROM events e JOIN event_templates x USING (dataset_id, event_seq)
+           WHERE e.dataset_id = 'bgl' AND e.ts >= ? AND e.ts < ? AND e.level IN ('ERROR', 'CRITICAL')
+             AND regexp_extract(e.host, '^(R[0-9A-Z]{2})', 1) IN (SELECT unnest(?::VARCHAR[]))
+             AND x.template_id NOT IN (SELECT unnest(?::VARCHAR[]))
+           GROUP BY 1""",
+        [inc.start_ts, inc.end_ts, racks, ctx.harmless or [""]],
+    ).fetchall()
+    threads = [cat.Thread(t, ctx.texts.get(t, ""), n, r, f, s) for t, n, r, f, s in rows]
+    found = cat.first_failure(threads, ctx.cfg.bgl_threads)
+    if found is None:
+        return []
+    fam, main = found
+    lead = main[0]
+    lines = sum(t.lines for t in main)
+    text = lead.text if len(lead.text) <= 120 else lead.text[:117] + "..."
+    known = fam.id in cat.CAUSES
+    return [
+        Hypothesis(
+            hypothesis_id=next_id(),
+            rank=None,
+            kind="first_failure",
+            statement=(
+                f"{fam.title}: {fam.means}. Earliest such line {lead.first:%Y-%m-%d %H:%M:%S} "
+                f"({lead.template_id}); {lines} lines on {max(t.racks for t in main)} rack(s); "
+                f"owner: {fam.owner}"
+            ),
+            subject=lead.template_id,
+            detail=text,
+            component=fam.id,
+            location=", ".join(racks[:4]) + (" …" if len(racks) > 4 else ""),
+            support="moderate" if known else "weak",
+            p_value=None,
+            score=None,
+            first_seen=lead.first,
+            metrics={"count": float(lines), "threads": float(len(main)), "racks": float(len(racks))},
+            evidence=[EvidenceRef(kind="template", ref=t.template_id, note=t.text[:120]) for t in main]
+            + [
+                EvidenceRef(kind="event", ref=str(t.first_seq), note=f"first line of {t.template_id}")
+                for t in main
+            ],
+            caveat="Family from a declared table of BGL message meanings (Meghna Mandawra's Agent 5), "
+            "not a statistical test; support says only whether a known cause family matched.",
+        )
+    ]
 
 
 # --- OpenStack build hypotheses ---------------------------------------------------------------------
@@ -453,6 +514,12 @@ def analyse_incident(ctx: _Context, inc: Incident) -> RootCauseAnalysis:
         return f"{inc.incident_id}/H{next(counter)}"
 
     hyps, n_tested, history, caveats = _template_hypotheses(ctx, inc, next_id)
+    if (
+        ctx.dataset_id == "bgl"
+        and ctx.rack
+        and any(ctx.anomalies[a].unit_type == "rack_window" for a in inc.anomaly_ids if a in ctx.anomalies)
+    ):
+        hyps += _first_failure_hypothesis(ctx, inc, next_id)
     if ctx.dataset_id == "openstack":
         builds = sorted(
             {ctx.anomalies[a].unit_id for a in inc.anomaly_ids if ctx.anomalies[a].unit_type == "session"}
