@@ -691,3 +691,77 @@ class RcaEvaluation(_Model):
         default_factory=dict, description="per labelled unit: what the analysis says (unverifiable)"
     )
     notes: list[str]
+
+
+# --- Phase 4b: AI advisor ---------------------------------------------------------------------
+
+CitationKind = Literal[
+    "incident",
+    "anomaly",
+    "hypothesis",
+    "recommendation",
+    "event",
+    "template",
+    "session",
+    "precursor",
+    "metric",
+    "forecast",
+    "artifact",
+]
+
+
+class Citation(_Model):
+    """A stored item an advisor answer may cite, as returned by one of its tools."""
+
+    id: str = Field(description="'{kind}:{ref}', written in answers as [kind:ref]")
+    kind: CitationKind
+    ref: str
+    label: str = Field(description="short human-readable description")
+    tool: str = Field(description="the tool whose result contained it")
+
+
+class ToolCall(_Model):
+    tool: str
+    input: dict
+    ok: bool
+    summary: str = Field(description="what the tool returned, in a few words")
+
+
+class GroundingCheck(_Model):
+    """Checks run on every answer before it is returned. They test grounding, not correctness."""
+
+    passed: bool
+    cited: int = Field(description="distinct valid citations in the answer")
+    invalid_citations: list[str] = Field(description="cited ids that no tool returned in this answer")
+    unsupported_numbers: list[str] = Field(description="numbers in the answer found in no tool result")
+    uncited: bool = Field(description="True if a non-refusal answer cites nothing")
+
+
+class AdvisorAnswer(_Model):
+    dataset_id: str
+    question: str
+    mode: Literal["claude", "offline"]
+    model: str | None = Field(description="Claude model id that answered; None offline")
+    answer: str = Field(description="plain text with [kind:ref] citation markers")
+    refused: bool = Field(description="True if the stored results cannot answer the question")
+    citations: list[Citation] = Field(description="valid citations used in the answer, in order")
+    tool_calls: list[ToolCall]
+    grounding: GroundingCheck
+    fallback_reason: str | None = Field(
+        default=None, description="why the Claude advisor was not used, if it was asked for"
+    )
+    generated_at: datetime
+    duration_s: float
+
+
+class AdvisorTool(_Model):
+    name: str
+    description: str
+
+
+class AdvisorStatus(_Model):
+    claude_configured: bool = Field(description="credentials for the Claude API were found")
+    model: str
+    default_mode: Literal["claude", "offline"]
+    tools: list[AdvisorTool]
+    notes: list[str]

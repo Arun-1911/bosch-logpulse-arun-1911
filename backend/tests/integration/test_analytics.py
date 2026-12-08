@@ -198,6 +198,7 @@ def test_analysis_code_never_reads_labels():
         "prediction",
         "rca",
         "recommend",
+        "advisor",
         "api",
     ):
         for path in (root / package).rglob("*.py"):

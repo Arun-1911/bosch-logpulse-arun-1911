@@ -97,9 +97,9 @@ describe("App shell", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("boom");
   });
 
-  it("marks unbuilt views as not implemented instead of showing data", () => {
+  it("shows a not-found page for unknown routes", () => {
     mockFetch({});
-    renderAt("/advisor");
-    expect(screen.getByText(/Not implemented yet/)).toBeInTheDocument();
+    renderAt("/no-such-page");
+    expect(screen.getByText("Page not found")).toBeInTheDocument();
   });
 });

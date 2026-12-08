@@ -347,6 +347,38 @@ def evaluate_rca_cmd(dataset: Annotated[str, typer.Argument(help="dataset id, or
 
 
 @app.command()
+def ask(
+    dataset: Annotated[str, typer.Argument(help="dataset id (one dataset per question)")],
+    question: Annotated[str, typer.Argument(help="question in plain language")],
+    mode: Annotated[str, typer.Option(help="auto, claude or offline")] = "auto",
+) -> None:
+    """Ask the advisor a question; the answer cites stored results and shows its grounding check."""
+    from logpulse.advisor.service import ask as ask_advisor
+
+    if mode not in ("auto", "claude", "offline"):
+        typer.echo("--mode must be auto, claude or offline", err=True)
+        raise typer.Exit(2)
+    spec = get_spec(dataset)
+    settings = get_settings()
+    with db.session(settings.db_path, read_only=True) as con:
+        answer = ask_advisor(con, settings, spec.dataset_id, question, mode)  # type: ignore[arg-type]
+    typer.echo(answer.answer)
+    typer.echo("")
+    g = answer.grounding
+    who = f"Claude ({answer.model})" if answer.model else "offline advisor"
+    typer.echo(f"-- {who}; tools: {', '.join(c.tool for c in answer.tool_calls) or 'none'}")
+    if answer.fallback_reason:
+        typer.echo(f"-- {answer.fallback_reason}")
+    status = "passed" if g.passed else "FAILED"
+    typer.echo(f"-- grounding {status}: {g.cited} citations", nl=False)
+    if g.invalid_citations:
+        typer.echo(f"; not returned by any tool: {', '.join(g.invalid_citations)}", nl=False)
+    if g.unsupported_numbers:
+        typer.echo(f"; numbers not in any tool result: {', '.join(g.unsupported_numbers)}", nl=False)
+    typer.echo("")
+
+
+@app.command()
 def serve(
     host: Annotated[str | None, typer.Option()] = None,
     port: Annotated[int | None, typer.Option()] = None,

@@ -37,7 +37,7 @@ flowchart LR
     EV[evaluation<br/>only module that reads labels 🟡 templates, detection, correlation, prediction, rca]
     ST[(storage: DuckDB ✅)]
     API[api: FastAPI ✅ health, datasets, analytics, anomalies, incidents, forecasts]
-    ADV[advisor<br/>tool-using agent + offline mode ⏳]
+    ADV[advisor<br/>tool-using agent + offline mode ✅]
   end
   UI[frontend: React SPA ✅ overview, datasets, explore, anomalies, incidents]
 
@@ -65,7 +65,7 @@ flowchart LR
 | `rca` | `config.py` declared and hashed (reasons in `NOTES`); `engine.py` pure tests: template counts in the incident bins against earlier bins (the burst detector's negative binomial / Poisson tail, Bonferroni), OpenStack phase re-tests on the detector's causal baseline, build concurrency, ranking by −log10 p with graded support; `pipeline.py` builds hypotheses per incident (collection gaps first, phase delays, unseen paths, templates) and writes `root_causes` and an `rca_run` artifact; `read.py` shared queries | domain, storage, detection, correlation | ✅ |
 | `recommend` | `playbook.py` declared, hashed rules (kind + keyword match, revisions recorded); `engine.py` fills each rule with the hypothesis's facts and cites the incident and hypothesis evidence | domain, rca | ✅ |
 | `evaluation` | Metrics against ground truth and reference annotations; the **only** reader of the `ground_truth` table and annotation files | all | 🟡 template accuracy, detection, incident and forecast metrics done |
-| `advisor` | Typed read-only tools over stored results; LLM mode and offline mode | storage, domain | ⏳ |
+| `advisor` | `tools.py` eight read-only tools bound to one dataset, each fact tagged with a citation id; `agent.py` Claude tool loop (Messages API, strict schemas, refusal fallback); `offline.py` deterministic router and composer over the same tools; `grounding.py` checks citations and numbers against the tool results; `service.py` picks the mode and falls back to offline | storage, domain, read modules of every stage | ✅ |
 | `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion, analytics, anomalies, incidents, prediction, root causes, recommendations) |
 | `cli` | `fetch`, `init-db`, `ingest`, `analyse`, `fetch-annotations`, `evaluate-templates`, `detect`, `evaluate-detection`, `correlate`, `evaluate-correlation`, `predict`, `evaluate-prediction`, `rca`, `evaluate-rca`, `serve`, `datasets` | everything | ✅ |
 
@@ -133,7 +133,7 @@ Version 7 added `root_causes` (one row per incident: explained flag, first-ranke
    Prediction (`logpulse predict`) follows the same rule. On BGL, at the end of each hour with data a logistic regression scores whether a severe-activity onset (an hour with ERROR/CRITICAL lines after a quiet hour) starts within the next hour. It is refitted every 24 h using only origins whose outcome was already observed (origin + horizon ≤ now), and its risk index is the percentile of the score among earlier scores. On OpenStack, the early warning is the phase-timing alert itself, scored against the slow-build outcome known only when the build ends. A test cuts the log at several points and checks that every forecast before the cut is unchanged.
    Root-cause analysis (`logpulse rca`) is retrospective per incident but tests each hypothesis only against data from before the incident: template counts in the incident's bins against the same template's earlier bins, build phases against builds that finished earlier, concurrency against earlier builds. A silence of 10 min or more inside a slow phase is named first and that build's timing is not claimed. Recommendations come from a declared playbook and cite the hypothesis they act on. Neither reads labels.
 4. **Evaluate:** the only step that joins findings to labels. It writes metrics with confidence intervals, plus the configuration hash and cut-off times.
-5. **Serve:** FastAPI reads DuckDB in read-only mode. The SPA and the advisor use the same endpoints and tools.
+5. **Serve:** FastAPI reads DuckDB in read-only mode. The advisor reads the same stored results through its tools (the read queries the API uses); it never reads `ground_truth`, and evaluation results reach it only as the artifacts `evaluation` stored. Each answer is checked against the tool results it was built from before it is returned.
 
 ## 5. Failure handling
 
@@ -149,7 +149,7 @@ Version 7 added `root_causes` (one row per incident: explained flag, first-ranke
 | Invalid request | 422 with structured detail; unknown dataset returns 404 ✅ |
 | Unhandled server error | Logged, returns JSON 500 ✅ |
 | API unreachable from the UI | Error state with a retry button and a hint to start the backend ✅ |
-| No LLM key | The advisor falls back to offline mode ⏳ |
+| No LLM credentials, or the Claude API fails | The advisor answers offline and returns the reason in `fallback_reason` ✅ |
 
 ## 6. Extending LogPulse
 - **New dataset:**

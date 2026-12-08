@@ -13,7 +13,8 @@ from logpulse.ingest.base import ParseOutput
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return Settings(data_dir=tmp_path / "data")
+    # _env_file=None: a developer's .env (e.g. ANTHROPIC_API_KEY) must not leak into tests
+    return Settings(data_dir=tmp_path / "data", _env_file=None)
 
 
 def make_events(n: int = 3, dataset_id: str = "openstack") -> pl.DataFrame:

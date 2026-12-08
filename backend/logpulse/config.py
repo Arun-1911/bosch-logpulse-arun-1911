@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,16 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     download_timeout_s: float = 120.0
     download_retries: int = 8
+    # AI advisor. The key is read from ANTHROPIC_API_KEY (environment or .env); without it, and without
+    # an `ant auth login` profile, the advisor answers offline from the same tools.
+    anthropic_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("ANTHROPIC_API_KEY", "LOGPULSE_ANTHROPIC_API_KEY")
+    )
+    advisor_model: str = "claude-opus-5-5"
+    advisor_mode: Literal["auto", "claude", "offline"] = Field(
+        default="auto", description="auto: Claude if configured, else offline"
+    )
+    advisor_max_turns: int = 8
 
     @property
     def raw_dir(self) -> Path:
