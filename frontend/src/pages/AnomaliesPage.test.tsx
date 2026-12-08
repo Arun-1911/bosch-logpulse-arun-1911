@@ -47,6 +47,13 @@ const evaluation = {
   ],
   labelled_units: [{ unit_id: "i-1", segment: "abnormal", scored: true, derived: { boot_s: 28 }, detections: { lifecycle_phase_timing: { score: 9.2, lead_s: 19.1 } } }],
   unlabelled_findings: [],
+  false_positives: [
+    {
+      detector: "lifecycle_phase_timing", segment: "abnormal", unit_id: "d7d68893-0000-0000-0000-000000000000",
+      detected_at: "2017-05-14T20:00:00", title: "Slow VM build phase", summary: "'boot' phase took 19.81s",
+      templates: [], adjacent_to_positive: null,
+    },
+  ],
   notes: ["Only 4 labelled instances: intervals are wide."],
 };
 
@@ -124,6 +131,10 @@ describe("AnomaliesPage", () => {
     expect(within(table).getByText("no labels")).toBeInTheDocument();
     expect(screen.getByText(/intervals are wide/)).toBeInTheDocument();
     expect(within(screen.getByTestId("labelled-units")).getByText(/19\.1 s/)).toBeInTheDocument();
+    const fps = screen.getByTestId("false-positives");
+    expect(fps).toHaveTextContent("False positives against the labels (1:");
+    expect(within(fps).getByText("d7d68893")).toBeInTheDocument();
+    expect(within(fps).getByText("'boot' phase took 19.81s")).toBeInTheDocument();
   });
 
   it("explains how to run detection when it has not run", async () => {

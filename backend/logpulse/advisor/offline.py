@@ -24,7 +24,8 @@ _OTHER_DATASET = {
     "bgl": re.compile(r"\b(openstack|nova)\b"),
 }
 _RESOURCE = re.compile(
-    r"\bcpu\b|\b(memory|ram|disk|network)\b.{0,40}\b(usage|utili[sz]ation|load|consumption|throughput)\b"
+    r"\bcpu\b|\bhow much (memory|ram|disk|bandwidth)\b"
+    r"|\b(memory|ram|disk|network)\b.{0,40}\b(usage|use|used|utili[sz]ation|load|consumption|throughput)\b"
 )
 _INCIDENT_ID = re.compile(r"\binc-?(\d{1,6})\b", re.I)
 _QUOTED = re.compile(r"[\"'‘’“”]([^\"'‘’“”]{2,100})[\"'‘’“”]")

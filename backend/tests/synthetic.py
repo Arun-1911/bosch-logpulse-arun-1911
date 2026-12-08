@@ -75,11 +75,17 @@ BGL_FATAL = "data TLB error interrupt"
 
 
 def write_bgl(
-    raw: Path, hours: int = 600, every: int = 15, seed: int = 11, burst_hour: int | None = None
+    raw: Path,
+    hours: int = 600,
+    every: int = 15,
+    seed: int = 11,
+    burst_hour: int | None = None,
+    untagged_burst_hour: int | None = None,
 ) -> list[int]:
     """Hourly BGL log. Every ``every`` hours a precursor line appears one hour before two hours of
     alert-tagged FATAL lines. ``burst_hour`` adds a one-off burst of 300 alert-tagged TLB lines on one
-    node. Returns the onset hours."""
+    node. ``untagged_burst_hour`` adds 300 lines of a new ERROR template with no alert tag (a false
+    positive for the label-free detectors). Returns the onset hours."""
     import random
 
     from logpulse.ingest.bgl import LOG_FILE
@@ -115,6 +121,9 @@ def write_bgl(
                     f"KERNDTLB {int(t.timestamp())} {t:%Y.%m.%d} {node} {t:%Y-%m-%d-%H.%M.%S}."
                     f"{rnd.randint(0, 999999):06d} {node} RAS KERNEL FATAL {BGL_FATAL}"
                 )
+        if h == untagged_burst_hour:
+            for _ in range(300):
+                emit(h, rnd.randint(0, 59), "ERROR", "ciod: LOGIN chdir(/home/job) failed: No such file")
     lines.sort(key=lambda x: x.split()[4])
     raw.mkdir(parents=True, exist_ok=True)
     (raw / LOG_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")

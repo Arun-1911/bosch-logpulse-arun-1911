@@ -23,6 +23,7 @@ from logpulse.domain.models import (
     DetectionEvaluation,
     DetectionRun,
     DetectorScore,
+    FalsePositive,
     Interval,
     LabelledUnit,
     Rate,
@@ -108,6 +109,35 @@ def _stored(con: duckdb.DuckDBPyConnection, dataset_id: str) -> dict[str, dict[s
         "SELECT detector, unit_id, payload_json FROM anomalies WHERE dataset_id = ?", [dataset_id]
     ).fetchall():
         out[det][unit] = json.loads(payload)
+    return out
+
+
+def _false_positives(
+    stored: dict[str, dict[str, dict]],
+    detectors: tuple[str, ...],
+    segment: str,
+    units: set[str],
+    positives: set[str],
+    adjacent: dict[str, bool] | None = None,
+) -> list[FalsePositive]:
+    """Alerts on scored, not-positive units, with what the alert cited, so they can be read one by one."""
+    out = []
+    for det in detectors:
+        for unit, a in sorted(stored.get(det, {}).items()):
+            if unit not in units or unit in positives:
+                continue
+            out.append(
+                FalsePositive(
+                    detector=det,
+                    segment=segment,
+                    unit_id=unit,
+                    detected_at=a.get("detected_at"),
+                    title=a["title"],
+                    summary=a["summary"],
+                    templates=[e["ref"] for e in a.get("evidence", []) if e.get("kind") == "template"],
+                    adjacent_to_positive=adjacent.get(unit) if adjacent is not None else None,
+                )
+            )
     return out
 
 
@@ -250,7 +280,8 @@ def _openstack(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, A
         "ERROR/CRITICAL lines in normal1/normal2 are listed as unlabelled findings, never scored.",
         *REVISIONS,
     ]
-    return scores, rows, findings, notes, w_end
+    fps = _false_positives(stored, LIFECYCLE_DETECTORS, ABNORMAL, seg_units[ABNORMAL], labelled)
+    return scores, rows, findings, fps, notes, w_end
 
 
 def bgl_alert_times(con: duckdb.DuckDBPyConnection) -> list[datetime]:
@@ -310,6 +341,13 @@ def _bgl(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, ANN202
                     break
                 b += timedelta(seconds=secs)
         scores.append(s.model_copy(update={"episode_recall": rate(hit, len(episodes))}))
+    step = timedelta(seconds=secs)
+    adjacent = {
+        u: (datetime.fromisoformat(u) - step).isoformat() in positives
+        or (datetime.fromisoformat(u) + step).isoformat() in positives
+        for u in units
+    }
+    fps = _false_positives(stored, ("template_burst", "new_template"), "BGL.log", units, positives, adjacent)
     notes = [
         f"Units are active {secs}-second bins after a warm-up of {warm} bins; a bin is positive if it "
         "contains at least one alert-tagged line. Episodes group alert lines less than one hour apart.",
@@ -318,7 +356,7 @@ def _bgl(con, cfg: DetectionConfig, run: DetectionRun):  # noqa: ANN001, ANN202
         "Detectors never read the alert column: it is stripped from the stored text at ingestion.",
         *REVISIONS,
     ]
-    return scores, [], [], notes, None
+    return scores, [], [], fps, notes, None
 
 
 def evaluate_detection(
@@ -334,10 +372,10 @@ def evaluate_detection(
                 f"Stored detection used config {run.config_hash}; rerun: logpulse detect {dataset_id}"
             )
         if dataset_id == "openstack":
-            scores, rows, findings, notes, w_end = _openstack(con, cfg, run)
+            scores, rows, findings, fps, notes, w_end = _openstack(con, cfg, run)
             protocols = PROTOCOLS
         elif dataset_id == "bgl":
-            scores, rows, findings, notes, w_end = _bgl(con, cfg, run)
+            scores, rows, findings, fps, notes, w_end = _bgl(con, cfg, run)
             protocols = {"P1": PROTOCOLS["P1"]}
         else:
             raise KeyError(dataset_id)
@@ -351,6 +389,7 @@ def evaluate_detection(
             scores=scores,
             labelled_units=rows,
             unlabelled_findings=findings,
+            false_positives=fps,
             notes=notes,
         )
         db.put_artifact(con, dataset_id, ARTIFACT, ev)

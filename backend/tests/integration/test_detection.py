@@ -17,7 +17,7 @@ from logpulse.detection.pipeline import detect_dataset, lifecycle_alerts_p1
 from logpulse.evaluation.detection import evaluate_detection
 from logpulse.ingest.pipeline import ingest_dataset
 from logpulse.storage import db
-from tests.synthetic import inst, write_openstack
+from tests.synthetic import inst, write_bgl, write_openstack
 
 pytestmark = pytest.mark.integration
 
@@ -69,6 +69,12 @@ def test_evaluation_p1_p2_and_baseline(detected):
     assert set(labelled) == set(slow) and all(u.scored for u in labelled.values())
     assert labelled[slow[0]].derived["boot_s"] > 25
     assert any("presumed-normal" in n for n in ev.notes)
+    # Every P1 false positive in the labelled slice is listed, one row per unit, never a labelled unit.
+    for det in ("lifecycle_phase_timing", "lifecycle_outcome_timing", "lifecycle_sequence"):
+        rows = [f for f in ev.false_positives if f.detector == det]
+        assert len(rows) == _score(ev, "P1", det, "abnormal.log").fp
+    assert not {f.unit_id for f in ev.false_positives} & set(slow)
+    assert all(f.segment.endswith("abnormal.log") for f in ev.false_positives)
 
 
 def test_warmup_lifecycles_are_never_scored(detected):
@@ -182,3 +188,20 @@ def test_cli_detect_and_evaluate(settings, monkeypatch):
         assert r.exit_code == 0 and "recall 2/2" in r.output, r.output
     finally:
         get_settings.cache_clear()
+
+
+def test_bgl_evaluation_lists_each_false_positive_window(settings):
+    write_bgl(settings.raw_dir / "bgl", burst_hour=400, untagged_burst_hour=452)  # hour 451 has alerts
+    for stage in (ingest_dataset, analyse_dataset, detect_dataset):
+        stage("bgl", settings)
+    ev = evaluate_detection("bgl", settings)
+    for det in ("template_burst", "new_template"):
+        rows = [f for f in ev.false_positives if f.detector == det]
+        assert len(rows) == _score(ev, "P1", det, "BGL.log").fp
+    assert not any(f.detector.startswith("baseline") for f in ev.false_positives)
+    # The untagged new template is a false positive next to an alert hour; the planted TLB burst is
+    # labelled, so it is not.
+    planted = [f for f in ev.false_positives if f.unit_id == "2005-06-21T20:00:00"]
+    assert "new_template" in {f.detector for f in planted}
+    assert all(f.adjacent_to_positive is True and f.templates for f in planted)
+    assert "2005-06-19T16:00:00" not in {f.unit_id for f in ev.false_positives}
