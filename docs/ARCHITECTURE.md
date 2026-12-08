@@ -1,9 +1,6 @@
 # Architecture
 
-**Status legend:**
-- ✅ Implemented and tested
-- 🟡 Interface defined, logic pending
-- ⏳ Planned (later phase)
+**Status legend:** ✅ implemented and tested. Every module below is complete.
 
 ## 1. Style: modular monolith plus single-page app
 LogPulse is **one Python package** (`backend/logpulse`) with strict internal module boundaries, plus a **React single-page app** (`frontend`).
@@ -34,12 +31,12 @@ flowchart LR
     PRED[prediction<br/>early warning · rolling forecast · precursors · risk ✅]
     RCA[rca<br/>ranked hypotheses ✅]
     REC[recommend<br/>evidence-linked actions ✅]
-    EV[evaluation<br/>only module that reads labels 🟡 templates, detection, correlation, prediction, rca]
+    EV[evaluation<br/>only module that reads labels ✅ templates, detection, correlation, prediction, rca]
     ST[(storage: DuckDB ✅)]
-    API[api: FastAPI ✅ health, datasets, analytics, anomalies, incidents, forecasts]
+    API[api: FastAPI ✅ health, datasets, analytics, anomalies, incidents, forecasts, root causes, recommendations, evaluations, advisor]
     ADV[advisor<br/>tool-using agent + offline mode ✅]
   end
-  UI[frontend: React SPA ✅ overview, datasets, explore, anomalies, incidents]
+  UI[frontend: React SPA ✅ overview, datasets, explore, anomalies, incidents, risk, root cause, recommendations, advisor]
 
   Z --> DS --> IN --> ST
   ST --> TM --> DET --> COR --> PRED --> RCA --> REC --> ST
@@ -64,9 +61,9 @@ flowchart LR
 | `prediction` | `config.py` declared and hashed; `forecast.py` hourly grid, label-free target (severe-activity onset), features, rolling-origin logistic regression trained only on observed outcomes, percentile risk index, precursor screen; `pipeline.py` BGL forecasts and OpenStack early warnings from stored phase-timing anomalies; writes `forecasts` and a `prediction_run` artifact | domain, storage, detection | ✅ |
 | `rca` | `config.py` declared and hashed (reasons in `NOTES`); `engine.py` pure tests: template counts in the incident bins against earlier bins (the burst detector's negative binomial / Poisson tail, Bonferroni), OpenStack phase re-tests on the detector's causal baseline, build concurrency, ranking by −log10 p with graded support; `pipeline.py` builds hypotheses per incident (collection gaps first, phase delays, unseen paths, templates) and writes `root_causes` and an `rca_run` artifact; `read.py` shared queries | domain, storage, detection, correlation | ✅ |
 | `recommend` | `playbook.py` declared, hashed rules (kind + keyword match, revisions recorded); `engine.py` fills each rule with the hypothesis's facts and cites the incident and hypothesis evidence | domain, rca | ✅ |
-| `evaluation` | Metrics against ground truth and reference annotations; the **only** reader of the `ground_truth` table and annotation files | all | 🟡 template accuracy, detection, incident and forecast metrics done |
+| `evaluation` | Metrics against ground truth and reference annotations; the **only** reader of the `ground_truth` table and annotation files | all | ✅ template accuracy, detection, incident and forecast metrics done |
 | `advisor` | `tools.py` eight read-only tools bound to one dataset, each fact tagged with a citation id; `agent.py` Claude tool loop (Messages API, strict schemas, refusal fallback); `offline.py` deterministic router and composer over the same tools; `grounding.py` checks citations and numbers against the tool results; `service.py` picks the mode and falls back to offline | storage, domain, read modules of every stage | ✅ |
-| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion, analytics, anomalies, incidents, prediction, root causes, recommendations) |
+| `api` | HTTP interface; read-only connections | storage, domain | ✅ (health, datasets, ingestion, analytics, anomalies, incidents, prediction, root causes, recommendations, evaluations, advisor) |
 | `cli` | `fetch`, `init-db`, `ingest`, `analyse`, `fetch-annotations`, `evaluate-templates`, `detect`, `evaluate-detection`, `correlate`, `evaluate-correlation`, `predict`, `evaluate-prediction`, `rca`, `evaluate-rca`, `serve`, `datasets` | everything | ✅ |
 
 **Dependencies point one way.** The domain layer imports nothing from LogPulse. Analysis modules never import the API or the frontend.

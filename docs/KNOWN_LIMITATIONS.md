@@ -65,5 +65,8 @@ This list is kept current as the project progresses.
 - **One question at a time.** There is no conversation memory; a follow-up such as "why?" needs the incident named again.
 - **Claude may be slower and costs money per question** (several tool round trips on `claude-opus-5-5`); the tool list and system prompt are cached per dataset to reduce cost.
 
-## Not implemented yet
-See the feature checklist in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Dashboard views for features not yet built say so explicitly and show no data.
+## Not implemented
+- **Hadoop root-cause validation** (optional in the plan) was not started.
+- **No combined evaluation endpoint:** each analysis area has its own (`/evaluation/...`).
+- **No live streaming ingestion:** LogPulse analyses historical logs in batch; "real time" behaviour is shown by replaying them in time order.
+- **No container setup** (see Engineering).
