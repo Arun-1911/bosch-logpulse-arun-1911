@@ -399,6 +399,7 @@ export interface CorrelationRun {
   method: string;
   anomalies_grouped: number;
   baseline_anomalies_excluded: number;
+  comparison_anomalies_excluded: number;
   incidents: number;
   multi_anomaly_incidents: number;
   basis_counts: Record<string, number>;
@@ -415,6 +416,70 @@ export interface IncidentScore {
   incident_precision: Rate | null;
   positive_coverage: Rate | null;
   incidents_per_covered_positive: number | null;
+}
+
+/** BGL incident tier (Meghna Mandawra's Agent 4): a table lookup, not a probability. */
+export type Tier = "Low" | "Med" | "High";
+
+export interface IncidentRiskTier {
+  incident_id: string;
+  decided_at: string;
+  tier: Tier;
+  tier_now: Tier;
+  upgraded_at: string | null;
+  impact: "single" | "multi" | "wide";
+  racks_now: string[];
+  hints: string[];
+  failure_type: "system/hardware" | "application/job" | "unknown";
+  owner: string;
+  escalated: boolean;
+  earlier_same_tier: number;
+  earlier_same_tier_escalated: number;
+  reasons: string[];
+  evidence: EvidenceRef[];
+}
+
+export interface RiskTierRun {
+  dataset_id: string;
+  generated_at: string;
+  config_hash: string;
+  config: Record<string, unknown>;
+  correlation_config_hash: string;
+  method: string;
+  tiers: IncidentRiskTier[];
+  counts: Record<string, number>;
+  notes: string[];
+}
+
+export interface RackScore {
+  period: "dev_test" | "holdout";
+  method: string;
+  uses_labels: boolean;
+  tp: number | null;
+  fp: number | null;
+  fn: number | null;
+  window_precision: number | null;
+  window_recall: number | null;
+  window_f1: number | null;
+  alert_moments_per_day: number | null;
+  moments_detected: number | null;
+  warned_early: number | null;
+  alerts_right: number | null;
+  median_warning_min: number | null;
+}
+
+export interface RackEvaluation {
+  dataset_id: string;
+  generated_at: string;
+  rack_config_hash: string;
+  split: string;
+  periods: Record<string, string[]>;
+  failure_moments: Record<string, number>;
+  rack_windows: Record<string, number>;
+  anomalous_windows: Record<string, number>;
+  harmless_templates: Record<string, number>;
+  scores: RackScore[];
+  notes: string[];
 }
 
 export interface CorrelationEvaluation {
@@ -537,7 +602,8 @@ export type HypothesisKind =
   | "unusual_template"
   | "new_template"
   | "contention"
-  | "sequence_deviation";
+  | "sequence_deviation"
+  | "first_failure";
 export type Support = "strong" | "moderate" | "weak" | "not_supported";
 export type Priority = "high" | "medium" | "low";
 

@@ -124,6 +124,39 @@ class RiskAssessment(_Model):
     evidence: list[EvidenceRef]
 
 
+class IncidentRiskTier(_Model):
+    """Low / Med / High tier of one BGL incident, decided at the end of its first window (Meghna Mandawra's
+    Agent 4). A table lookup, not a probability."""
+
+    incident_id: str
+    decided_at: datetime
+    tier: Literal["Low", "Med", "High"]
+    tier_now: Literal["Low", "Med", "High"] = Field(description="after later racks joined; hints stay fixed")
+    upgraded_at: datetime | None = None
+    impact: Literal["single", "multi", "wide"]
+    racks_now: list[str]
+    hints: list[str]
+    failure_type: Literal["system/hardware", "application/job", "unknown"]
+    owner: str
+    escalated: bool = Field(description="outcome, known only after the incident ended; never feeds the tier")
+    earlier_same_tier: int = Field(description="earlier incidents of this tier that had ended by decided_at")
+    earlier_same_tier_escalated: int
+    reasons: list[str]
+    evidence: list[EvidenceRef]
+
+
+class RiskTierRun(_Model):
+    dataset_id: str
+    generated_at: datetime
+    config_hash: str
+    config: dict
+    correlation_config_hash: str
+    method: str
+    tiers: list[IncidentRiskTier]
+    counts: dict[str, int] = Field(description="tier -> incidents")
+    notes: list[str]
+
+
 class Recommendation(_Model):
     recommendation_id: str
     dataset_id: str
@@ -408,6 +441,43 @@ class DetectionEvaluation(_Model):
     notes: list[str]
 
 
+class RackScore(_Model):
+    """One method on one period of the BGL per-rack evaluation (ported from Meghna Mandawra's scoring)."""
+
+    period: Literal["dev_test", "holdout"]
+    method: str = Field(
+        description="rack_suspicious_errors, label_trained_harmless, any_error_line, random_times"
+    )
+    uses_labels: bool = Field(description="True only for the comparison row whose harmless list read labels")
+    tp: int | None = None
+    fp: int | None = None
+    fn: int | None = None
+    window_precision: float | None = None
+    window_recall: float | None = None
+    window_f1: float | None = None
+    alert_moments_per_day: float | None = None
+    moments_detected: float | None = Field(None, description="share of failure moments with an alert")
+    warned_early: float | None = Field(None, description="share of failure moments alerted before they began")
+    alerts_right: float | None = Field(
+        None, description="share of alerts on a rack that was failing or about to"
+    )
+    median_warning_min: float | None = None
+
+
+class RackEvaluation(_Model):
+    dataset_id: str
+    generated_at: datetime
+    rack_config_hash: str
+    split: datetime = Field(description="end of the calibration part; every score is after it")
+    periods: dict[str, list[datetime]] = Field(description="period -> [start, end)")
+    failure_moments: dict[str, int]
+    rack_windows: dict[str, int] = Field(description="period -> rack x 5-minute windows scored")
+    anomalous_windows: dict[str, int]
+    harmless_templates: dict[str, int] = Field(description="label_free / label_trained -> list length")
+    scores: list[RackScore]
+    notes: list[str]
+
+
 # --- Phase 3d: correlation and evidence graph -------------------------------------------------
 
 
@@ -462,6 +532,10 @@ class CorrelationRun(_Model):
     method: str
     anomalies_grouped: int
     baseline_anomalies_excluded: int
+    comparison_anomalies_excluded: int = Field(
+        0,
+        description="detectors kept only for comparison (BGL window detectors beside rack alerts)",
+    )
     incidents: int
     multi_anomaly_incidents: int
     basis_counts: dict[str, int] = Field(description="links per basis")
@@ -605,7 +679,13 @@ class PredictionEvaluation(_Model):
 # --- Phase 4a: root cause and recommendations -------------------------------------------------
 
 HypothesisKind = Literal[
-    "collection_gap", "phase_delay", "unusual_template", "new_template", "contention", "sequence_deviation"
+    "collection_gap",
+    "phase_delay",
+    "unusual_template",
+    "new_template",
+    "contention",
+    "sequence_deviation",
+    "first_failure",
 ]
 Support = Literal["strong", "moderate", "weak", "not_supported"]
 

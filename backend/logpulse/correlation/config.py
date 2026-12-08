@@ -18,6 +18,12 @@ class CorrelationConfig:
     # BGL locations are compared at this many '-' separated parts (2 = rack + midplane, e.g. R02-M1).
     location_parts: int = 2
     include_baselines: bool = False
+    # BGL with the per-rack detector: alerts are grouped by Meghna Mandawra's Agent 3 rule (any rack within
+    # rack_gap_min of the running incident's end, same rack within same_rack_min); the older BGL detectors
+    # stay in the anomaly list as a comparison and are not grouped.
+    rack_detector: str = "rack_suspicious_errors"
+    rack_gap_min: int = 60
+    same_rack_min: int = 60
     graph_events_per_anomaly: int = 3
     graph_items_per_anomaly: int = 5
     graph_max_nodes: int = 150
@@ -43,4 +49,9 @@ NOTES: tuple[str, ...] = (
     "id, not a request), every other one in exactly one. The limit was set after seeing that; any "
     "value from 2 to 2,065 gives the same result on this data.",
     "Baseline detectors (ERROR/CRITICAL lines) are not grouped: they exist for comparison only.",
+    "BGL rack alerts (rack_suspicious_errors) are grouped with Meghna Mandawra's Agent 3 rule instead of the "
+    "shared-key links: any rack within 60 min of the running incident's end, or the same rack within 60 min. "
+    "Her 60-min gap was chosen on her training period against failure episodes (labels), the same-rack value "
+    "matches the detector's 60-min cooldown; both are used unchanged here, and the dependence is stated in "
+    "the evaluation. When rack alerts exist, the older BGL window detectors are not grouped.",
 )

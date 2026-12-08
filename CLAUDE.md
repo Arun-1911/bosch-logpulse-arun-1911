@@ -20,10 +20,11 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `ingest/`: `DatasetParser` protocol, `@register_parser`, `validate_output`
   - `templates/`: Drain3 miner (`MinerConfig` per dataset, `MaskAwareDrain`), causal per-event template ids
   - `analytics/`: overview, volume, read queries shared with the API
-  - `detection/`: label-free detectors (`config.py` holds every threshold, hashed; record any change in `REVISIONS`), lifecycle and window detectors, read queries
-  - `correlation/`: incidents from linked anomalies (`engine.py` pure rules; `config.py` hashed, reasons in `NOTES`) and per-incident evidence graphs
+  - `detection/`: label-free detectors (`config.py` holds every threshold, hashed; record any change in `REVISIONS`), lifecycle and window detectors, BGL per-rack detector (`rack.py`, ported from Meghna Mandawra's Agent 2; its routine-template list reads no labels), read queries
+  - `correlation/`: incidents from linked anomalies (`engine.py` pure rules, incl. `rack_chain` for BGL rack alerts; `config.py` hashed, reasons in `NOTES`) and per-incident evidence graphs
+  - `risk/`: Low/Med/High tiers for BGL rack incidents (`tiers.py` pure, ported from her Agent 4; `config.py` hashed). A table lookup, not a probability; computed by `correlate`
   - `prediction/`: label-free forecasting (`forecast.py` pure: hourly grid, onset target, rolling-origin model, risk percentile, precursor screen; `config.py` hashed). Forecasts train only on outcomes observed before the origin; a prefix-invariance test guards this
-  - `rca/`: per-incident hypotheses tested against earlier data (`engine.py` pure tests and ranking; `config.py` hashed, reasons in `NOTES`)
+  - `rca/`: per-incident hypotheses tested against earlier data (`engine.py` pure tests and ranking; `config.py` hashed, reasons in `NOTES`); `categories.py` is the declared BGL message-family table (her Agent 5) behind the first-failure hypothesis
   - `recommend/`: declared playbook (`playbook.py`, hashed; record wording changes in `REVISIONS`) and evidence-citing recommendations
   - `advisor/`: read-only tools bound to one dataset (`tools.py`), Claude tool loop (`agent.py`), deterministic offline mode (`offline.py`), grounding check on every answer (`grounding.py`). Never reads `ground_truth`
   - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy, detection P1/P2, incident precision and coverage, forecast precision/recall/lift/lead)

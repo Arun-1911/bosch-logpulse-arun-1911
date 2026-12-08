@@ -9,10 +9,18 @@ import duckdb
 
 from logpulse.config import Settings
 from logpulse.correlation.config import DEFAULT, NOTES, CorrelationConfig
+from logpulse.correlation.config import DEFAULT as CORR
 from logpulse.correlation.pipeline import ARTIFACT as RUN_ARTIFACT
 from logpulse.detection.config import DEFAULT as DETECTION
+from logpulse.detection.pipeline import ARTIFACT as DETECTION_RUN
 from logpulse.detection.windows import load_windows
-from logpulse.domain.models import CorrelationEvaluation, CorrelationRun, Incident, IncidentScore
+from logpulse.domain.models import (
+    CorrelationEvaluation,
+    CorrelationRun,
+    DetectionRun,
+    Incident,
+    IncidentScore,
+)
 from logpulse.evaluation.detection import ABNORMAL, NORMAL1, NORMAL2, alert_episodes, bgl_alert_times, rate
 from logpulse.storage import db
 
@@ -100,6 +108,13 @@ def _bgl(con: duckdb.DuckDBPyConnection, incidents: list[Incident]):  # noqa: AN
     w = load_windows(con, "bgl")
     warm = DETECTION.warmup_bins("bgl")
     first = w.bins[warm] if len(w.bins) > warm else None
+    det = db.get_artifact(con, "bgl", DETECTION_RUN, DetectionRun)
+    split = det.config.get("rack_split") if det else None
+    rack_mode = split is not None and any(
+        a.startswith(f"{CORR.rack_detector}:") for i in incidents for a in i.anomaly_ids
+    )
+    if rack_mode and first:  # rack alerts are stored only after the detector's calibration split
+        first = max(first, datetime.fromisoformat(split))
     episodes = [e for e in alert_episodes(bgl_alert_times(con)) if first and e[0] >= first]
 
     def overlaps(inc: Incident, ep: tuple[datetime, datetime]) -> bool:
@@ -110,7 +125,7 @@ def _bgl(con: duckdb.DuckDBPyConnection, incidents: list[Incident]):  # noqa: AN
     n_anom = sum(len(i.anomaly_ids) for i in incidents)
     scores = [
         IncidentScore(
-            segment="BGL.log",
+            segment=f"BGL.log after {split[:10]}" if rack_mode else "BGL.log",
             labelled=True,
             anomalies=n_anom,
             incidents=len(incidents),
@@ -124,6 +139,14 @@ def _bgl(con: duckdb.DuckDBPyConnection, incidents: list[Incident]):  # noqa: AN
         "An incident matches if its time span overlaps an alert episode (alert lines less than one hour "
         "apart). positive_coverage is the share of episodes after the detection warm-up that overlap an "
         "incident; it cannot exceed what the detectors found.",
+        *(
+            [
+                f"Rack alerts exist only after the detector's calibration split ({split}); earlier "
+                "episodes are not counted."
+            ]
+            if rack_mode
+            else []
+        ),
     ]
     return scores, {}, notes
 

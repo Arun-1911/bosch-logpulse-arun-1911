@@ -11,8 +11,9 @@ import polars as pl
 
 from logpulse.config import Settings
 from logpulse.detection import lifecycle as lc_mod
+from logpulse.detection import rack as rk
 from logpulse.detection import windows as win
-from logpulse.detection.config import DEFAULT, DetectionConfig
+from logpulse.detection.config import DEFAULT, RACK_DEFAULT, DetectionConfig, RackConfig
 from logpulse.detection.lifecycle import Lifecycle, LifecycleAlert
 from logpulse.detection.windows import WindowAlert, WindowMatrix
 from logpulse.domain.models import Anomaly, DetectionRun, DetectorSummary, EvidenceRef, Severity
@@ -30,6 +31,9 @@ DESCRIPTIONS = {
     "(negative binomial / Poisson tail).",
     "new_template": "A template appears for the first time after the warm-up.",
     "baseline_error_level": "Baseline for comparison: any ERROR or CRITICAL line.",
+    "rack_suspicious_errors": "BGL, per rack and 5-minute window: suspicious (non-routine) error lines, new "
+    "or rare templates far above that rack's previous 24 h (robust z), gated against pure load spikes, "
+    "merged and cooled down. Ported from Meghna Mandawra's Agent 2; reads no labels.",
 }
 
 
@@ -120,6 +124,63 @@ def _window_anomaly(
     )
 
 
+def rack_anomalies(
+    con: duckdb.DuckDBPyConnection, dataset_id: str, cfg: RackConfig = RACK_DEFAULT
+) -> tuple[list[Anomaly], rk.RackResult]:
+    """BGL per-rack detector. Only alerts after the calibration split are stored: the routine-template list
+    and the alert budget are fixed on the first part of the span (no labels), so earlier alerts would be
+    in-sample."""
+    logs = rk.load_rack_logs(con, dataset_id)
+    res = rk.detect_racks(logs, cfg)
+    events = res.events.filter(pl.col("alert_time") >= res.split)
+    lines = rk.evidence_lines(logs, events, res.harmless)
+    step = timedelta(minutes=cfg.window_min)
+    out = []
+    for e in events.iter_rows(named=True):
+        z = float(e["score"])
+        serious = e["level"] == "serious"
+        sev = (
+            Severity.CRITICAL
+            if serious and z >= 2 * res.z_hard
+            else Severity.HIGH
+            if serious
+            else Severity.MEDIUM
+        )
+        ev_lines = lines.get(e["event"], [])
+        templates = sorted({t for _, t in ev_lines})
+        windows = int((e["end"] - e["start"]) / step)
+        metrics = {"z_max": round(z, 2), "z_hard": res.z_hard, "windows": float(windows)}
+        out.append(
+            Anomaly(
+                anomaly_id=f"rack_suspicious_errors:{e['rack']}@{e['start'].isoformat()}",
+                dataset_id=dataset_id,
+                detector="rack_suspicious_errors",
+                unit_type="rack_window",
+                unit_id=f"{e['rack']}@{e['start'].isoformat()}",
+                start_ts=e["start"],
+                end_ts=e["end"],
+                score=z,
+                threshold=res.z_hard,
+                severity=sev,
+                title=f"{'Suspicious errors' if serious else 'Unusual activity'} on rack {e['rack']}",
+                summary=(
+                    f"Rack {e['rack']}: {windows} flagged 5-minute window(s); highest robust z {z:.1f} "
+                    f"against the rack's previous 24 h (serious at {res.z_hard:g})."
+                ),
+                service=e["rack"],
+                component=e["rack"],
+                detected_at=e["alert_time"],
+                metrics=metrics,
+                evidence=[
+                    EvidenceRef(kind="event", ref=str(s), note="suspicious error line") for s, _ in ev_lines
+                ]
+                + [EvidenceRef(kind="template", ref=t, note="involved template") for t in templates]
+                + [EvidenceRef(kind="metric", ref=k, note=str(v)) for k, v in metrics.items()],
+            )
+        )
+    return out, res
+
+
 def lifecycle_alerts_p1(
     lifecycles: list[Lifecycle], last_ts: datetime, cfg: DetectionConfig
 ) -> tuple[datetime | None, list[Lifecycle], list[LifecycleAlert]]:
@@ -176,7 +237,7 @@ def detect_dataset(dataset_id: str, settings: Settings, cfg: DetectionConfig = D
         db.clear_rca(con, dataset_id)
         con.execute(
             "DELETE FROM artifacts WHERE dataset_id = ? "
-            "AND kind IN ('correlation_run', 'correlation_evaluation')",
+            "AND kind IN ('correlation_run', 'correlation_evaluation', 'incident_risk')",
             [dataset_id],
         )
         if dataset_id == "openstack":  # OpenStack early warnings are read from these anomalies
@@ -223,11 +284,30 @@ def _detect(
         f"the first {warm} active {w.bin_seconds}-second bins are warm-up for window detectors"
     )
     ran = ["template_burst", "new_template", "baseline_error_level"]
+    config = cfg.as_dict()
     if dataset_id == "openstack":
         ran += ["lifecycle_phase_timing", "lifecycle_outcome_timing", "lifecycle_sequence"]
+    if dataset_id == "bgl":
+        ranom, res = rack_anomalies(con, dataset_id)
+        anomalies += ranom
+        ran.append("rack_suspicious_errors")
+        units["rack_window"] = res.grid.filter(pl.col("ts") >= res.split).height
+        warmup_text.append(
+            f"rack alerts before {res.split.isoformat()} are not stored: that part of the span fixes the "
+            "routine-template list and the alert budget"
+        )
+        config |= {
+            "rack": RACK_DEFAULT.as_dict(),
+            "rack_config_hash": RACK_DEFAULT.config_hash,
+            "rack_split": res.split.isoformat(),
+            "rack_z_hard": res.z_hard,
+            "rack_decisions": res.decisions,
+            "rack_harmless": res.harmless,
+        }
     # Every detector that ran is listed, including those that found nothing.
+    unit_of = {"rack_suspicious_errors": "rack_window"}
     counts: dict[str, tuple[str, int]] = {
-        d: ("session" if d.startswith("lifecycle") else "window", 0) for d in ran
+        d: (unit_of.get(d, "session" if d.startswith("lifecycle") else "window"), 0) for d in ran
     }
     for a in anomalies:
         unit, n = counts[a.detector]
@@ -236,7 +316,7 @@ def _detect(
         dataset_id=dataset_id,
         generated_at=datetime.now(UTC),
         config_hash=cfg.config_hash,
-        config=cfg.as_dict(),
+        config=config,
         template_config_hash=config_for(dataset_id).config_hash,
         warmup="; ".join(warmup_text) + ".",
         warmup_end=w_end,

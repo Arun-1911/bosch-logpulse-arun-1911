@@ -20,7 +20,7 @@ const dataset = {
 const run = {
   dataset_id: "openstack", generated_at: "2026-12-07T10:00:00Z", config_hash: "4bf4875c9682", config: {},
   detection_config_hash: "6b392036acbf", method: "Anomalies are linked when they share a VM session.",
-  anomalies_grouped: 17, baseline_anomalies_excluded: 10, incidents: 9, multi_anomaly_incidents: 4,
+  anomalies_grouped: 17, baseline_anomalies_excluded: 10, comparison_anomalies_excluded: 0, incidents: 9, multi_anomaly_incidents: 4,
   basis_counts: { same_session: 6, same_service: 8, temporal_proximity: 8 },
   hub_keys_excluded: { "req-3ea4052c": 2066 }, duration_s: 1.4,
 };
@@ -112,6 +112,14 @@ describe("IncidentsPage", () => {
     expect(await screen.findByText(/Anomalies are linked when/)).toBeInTheDocument();
     expect(screen.getByText(/req-3ea4052c \(2,066 sessions\)/)).toBeInTheDocument();
     expect(screen.getByText("10 baseline findings not grouped")).toBeInTheDocument();
+  });
+
+  it("says how many comparison-detector anomalies were left ungrouped", async () => {
+    mockApi({ "/correlation-run": [200, { ...run, comparison_anomalies_excluded: 191 }] });
+    renderPage();
+    expect(
+      await screen.findByText("10 baseline findings and 191 comparison-detector anomalies not grouped"),
+    ).toBeInTheDocument();
   });
 
   it("opens the first incident with its links, members and graph", async () => {

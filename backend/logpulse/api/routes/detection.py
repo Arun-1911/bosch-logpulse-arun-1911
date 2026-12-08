@@ -12,8 +12,16 @@ from logpulse.api.deps import read_db
 from logpulse.datasets.registry import DATASETS
 from logpulse.detection import read
 from logpulse.detection.pipeline import ARTIFACT as RUN
-from logpulse.domain.models import AnomalyDetail, AnomalyPage, DetectionEvaluation, DetectionRun, Severity
+from logpulse.domain.models import (
+    AnomalyDetail,
+    AnomalyPage,
+    DetectionEvaluation,
+    DetectionRun,
+    RackEvaluation,
+    Severity,
+)
 from logpulse.evaluation.detection import ARTIFACT as EVALUATION
+from logpulse.evaluation.detection import RACK_ARTIFACT as RACK_EVALUATION
 from logpulse.storage import db
 
 router = APIRouter(prefix="/datasets/{dataset_id}", tags=["detection"])
@@ -86,6 +94,21 @@ def detection_evaluation(dataset_id: str, con: Con) -> DetectionEvaluation:
         raise HTTPException(
             status_code=404,
             detail=f"Detection not evaluated for '{dataset_id}'. "
+            f"Run: logpulse evaluate-detection {dataset_id}",
+        )
+    return ev
+
+
+@router.get("/evaluation/rack", response_model=RackEvaluation)
+def rack_evaluation(dataset_id: str, con: Con) -> RackEvaluation:
+    """BGL per-rack detector scored Meghna Mandawra's way (windows and strict failure moments), with baselines
+    and the label-trained comparison row."""
+    _run(con, dataset_id)
+    ev = db.get_artifact(con, dataset_id, RACK_EVALUATION, RackEvaluation)
+    if ev is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No per-rack evaluation for '{dataset_id}' (BGL only). "
             f"Run: logpulse evaluate-detection {dataset_id}",
         )
     return ev

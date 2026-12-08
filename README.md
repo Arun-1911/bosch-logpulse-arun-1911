@@ -13,19 +13,20 @@ Built for the BGSW AI Innovation Hackathon as an independent implementation.
 | Capability | OpenStack (cloud, 4 labelled faulty VM builds) | BGL (supercomputer, 512 alert episodes) |
 |---|---|---|
 | Template mining (GA vs LogHub 2k) | 0.979 | 0.969 |
-| Anomaly detection | Build-phase timing finds **4/4** labelled builds (95 % CI [0.40, 1.00]), precision 4/5, a median **21 s before the build ends**; the ERROR-line baseline finds 0/4 | Label-free bursts and new templates: precision 0.60, recall 0.16; **the ERROR baseline is better** (recall 1.00), reported |
-| Incidents | 12 anomalies → 5 incidents with evidence graphs; all 4 labelled builds covered | 191 anomalies → 152 incidents; 63 % contain an alert |
+| Anomaly detection | Build-phase timing finds **4/4** labelled builds (95 % CI [0.40, 1.00]), precision 4/5, a median **21 s before the build ends**; the ERROR-line baseline finds 0/4 | Per-rack detector (ported from Meghna Mandawra, label-free): window F1 0.77 vs 0.79 for "any error line", about level; 68 % of alerts on the failing rack vs 4 % at random times. Her label-trained variant (0.95) is a comparison row only |
+| Incidents | 12 anomalies → 5 incidents with evidence graphs; all 4 labelled builds covered | 3,650 rack alerts → 187 incidents; 72 % contain an alert, 139/143 alert episodes covered; each with a Low/Med/High tier (a table lookup, not a probability) |
 | Early warning / forecast | Warns during the build: lift 29.2 over chance | Next-hour forecast has **no skill against the labels** (lift 0.94), reported, not tuned |
-| Root cause | Each labelled build: boot phase overran (strong); alternatives ruled out; a collection gap told apart from a slow build | First-ranked hypothesis 22/96, **below** the ERROR-template baseline (50/96), reported |
+| Root cause | Each labelled build: boot phase overran (strong); alternatives ruled out; a collection gap told apart from a slow build | Failure family of the first cause line: 87/134, **above** both baselines (62/134, 56/134). Exact template: 23/134, still **below** the ERROR-template baseline (85/134), reported |
 | AI advisor | Answers cite stored evidence and pass a grounding check; refuses what the data cannot answer (e.g. CPU) | Same; 48/48 on a fixed question set (offline mode) |
 
-**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 213 backend, 44 frontend and 38 browser tests, run by CI on every push.
+**Engineering:** labels are read only by the evaluation module (enforced by a test); every forecast and baseline uses only earlier data; every threshold is declared and hashed; 248 backend, 45 frontend and 38 browser tests, run by CI on every push.
 
 ## What it does
 - **Data:** verified download of the official LogHub archives (MD5), parsers for OpenStack and BGL that keep every line (207,820 and 4,747,963) and count malformed ones, multi-line tracebacks folded.
 - **Templates and exploration:** online Drain3 mining with causal ids; volume, distributions, sessions, gaps, template concentration.
 - **Anomaly detection:** VM build-phase timing, unseen lifecycle sequences, template bursts, new templates, replayed in time order; an ERROR-level baseline for comparison; every false positive listed.
 - **Correlation:** incidents from shared VM or request ids, or closeness in time plus a shared template, location or service; each with an evidence graph labelled "correlation, not causation".
+- **BGL per-rack agents** (ported from Meghna Mandawra's BGL agents 2-5): a per-rack suspicious-error detector with a label-free routine-template list, incidents chained by time across racks, Low/Med/High risk tiers with their reasons, and a first-failure family from a declared table of BGL message meanings, each with its own playbook actions.
 - **Prediction:** in-build early warning (OpenStack); rolling-origin hourly forecast and precursor screen (BGL); a risk index that is a percentile, not a probability.
 - **Root cause and recommendations:** hypotheses tested against earlier data, ranked with graded support, ruled-out alternatives shown; a declared 15-rule playbook whose every recommendation cites its evidence.
 - **AI advisor:** eight read-only tools over the stored results; Claude tool loop (`claude-opus-5-5`) when credentials exist, a deterministic offline mode otherwise; every answer checked (citations must come from a tool, numbers from a tool result). Claude mode is tested against a mocked API only.
@@ -183,6 +184,9 @@ data/               (git-ignored) raw datasets, archives, DuckDB file
 - [DEVELOPMENT_PLAN](docs/DEVELOPMENT_PLAN.md)
 - [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md)
 - [FINAL_EVALUATION](docs/FINAL_EVALUATION.md)
+
+## Credits
+The BGL per-rack detector, incident grouping, risk tiers, message families and their playbook actions are ported from Meghna Mandawra's BGL agents ([Meghs21/BoschHack](https://github.com/Meghs21/BoschHack)), adapted to this pipeline: the detector's routine-template list reads no labels, and her label-trained list is scored only in `evaluation/` as a comparison. The ported modules name her in their docstrings and config notes.
 
 ## Data licence and citation
 The datasets come from LogHub (Zhu et al., ISSRE 2023), distributed through Zenodo record 8196385. Please cite LogHub and the original dataset papers listed in their READMEs.

@@ -184,6 +184,105 @@ RCA config `15568c9e189c`, playbook `28dce080cbe3`. Support thresholds were fixe
 
 **The ranking is below both baselines on BGL.** It ranks by how surprising a template's count is, which favours rare templates; the labels follow severity. We report this rather than re-rank on the labels.
 
+## BGL per-rack detector, ported from Meghna Mandawra (measured 2026-12-08, `feature/bgl-agents`)
+
+Detector `rack_suspicious_errors` (her Agent 2, a2-0.5) with one change: the routine-template list reads
+no labels. A template counts as routine when, before the split, it has at least 20 error lines on at least
+10 days and no day holds more than 25 % of them; these values were fixed before the first run. The
+calibration split falls at 2005-10-31 22:15 (70 % of the span). That leaves 31 routine templates, z_hard
+4.0 (no budget raise needed), 3,650 stored alerts after the split, and a detect time of 5.8 s.
+`label_trained_harmless` is her label-trained list (107 templates). It is computed only in `evaluation/`,
+as a comparison row.
+
+| Period | Method | Window F1 (P / R) | Alert moments/day | Moments detected | Warned early | Alerts right |
+|---|---|---|---|---|---|---|
+| dev_test (156 failure moments) | rack_suspicious_errors | 0.768 (0.638 / 0.963) | 4.47 | 1.000 | 0.147 | 0.679 |
+| | any_error_line | 0.786 (0.648 / 1.000) | – | – | – | – |
+| | random_times | – | 4.47 | 0.085 | 0.078 | 0.043 |
+| | label_trained_harmless (uses labels) | 0.950 (0.921 / 0.982) | 3.14 | 0.981 | 0.090 | 0.916 |
+| holdout, not fresh (23) | rack_suspicious_errors | 0.971 (0.944 / 1.000) | 2.16 | 0.957 | 0.043 | 0.966 |
+| | any_error_line | 0.971 (0.944 / 1.000) | – | – | – | – |
+| | random_times | – | 2.16 | 0.037 | 0.028 | 0.016 |
+| | label_trained_harmless (uses labels) | 1.000 (1.000 / 1.000) | 1.53 | 0.957 | 0.000 | 1.000 |
+
+The same alerts scored on the existing 1-hour bins after the split (170 positive hours):
+
+| Detector | Recall | Precision | F1 |
+|---|---|---|---|
+| rack_suspicious_errors | 162/170 | 162/235 | 0.800 |
+| baseline_error_level | 170/170 | 170/272 | 0.769 |
+| burst_or_new_template | 27/170 | 27/43 | 0.254 |
+
+What this shows:
+- Without labels, the per-rack detector is about level with "any error line" per rack window (0.768 vs
+  0.786). On 1-hour bins it edges past the error baseline (0.800 vs 0.769), and it is far above the older
+  label-free detectors (0.254).
+- Most of her published margin comes from the label-trained routine list (0.950). That list is not used
+  here, because labels may not feed detectors.
+- Her strict view shows alerts land on the failing rack (68 % vs 4 % for random times, same alert rate).
+  Early warning is weak: 15 % of failure moments were alerted before they began.
+- Tests: `tests/unit/test_rack.py` covers the routine list, a planted burst giving one serious alert on its
+  rack, a gated volume spike, evidence lines, no alert without the plant, and past-only z. It also guards
+  the label boundary: no analysis, advisor or API package names `ground_truth` or imports `evaluation`.
+
+## BGL incidents, risk tiers and root cause from the ported agents (measured 2026-12-08, `feature/bgl-agents`)
+
+Meghna Mandawra's Agents 3-5 are ported on top of the rack detector above. Only `rack_suspicious_errors` alerts
+are grouped on BGL now; the older BGL window detectors stay in the anomaly list as a comparison (191
+anomalies, shown on the incidents page as "comparison-detector anomalies not grouped").
+
+- **Grouping** (her Agent 3, correlation config `d66abb7fb171`): an alert joins the running incident when it
+  starts at most 60 min after the latest end on any rack, or 60 min after the previous alert on its own rack.
+  Her 60-min gap was chosen on her training period against failure episodes; it is used unchanged.
+- **Risk tiers** (her Agent 4, config `dd3b5b5fa2d5`): impact (racks in the first 5 min) x hints (racks
+  failing in the same second, a rack with an incident in the last 6 h). A table lookup, not a probability.
+- **First-failure family** (her Agent 5, RCA config `9ed7dcb1fe61`, playbook `3a3d17aae79d`): a declared
+  table of BGL message meanings picks the family of the earliest cause line, ranked after data-quality checks.
+
+| | Before the port (all of BGL) | After the port (after the 2005-10-31 split) |
+|---|---|---|
+| Anomalies grouped -> incidents | 191 -> 152 | 3,650 -> 187 (131 with several alerts) |
+| Incidents containing a labelled alert | 96/152 = 0.63 [0.55-0.71] | 134/187 = 0.72 [0.65-0.78] |
+| Alert episodes covered | 95/512 = 0.19 [0.15-0.22] | 139/143 = 0.97 [0.93-0.99] |
+
+The periods differ (the rack detector only alerts after its calibration split), so the coverage rows are not
+a like-for-like comparison of the same episodes.
+
+**Risk tiers against the unlabelled outcome** (escalated: lasted 30 min or more, or reached new racks; known
+only after the incident ended and never an input to the tier):
+
+| Tier at decision time | Incidents | Escalated |
+|---|---|---|
+| Low | 76 | 24 (32 %) |
+| Med | 69 | 27 (39 %) |
+| High | 42 | 19 (45 %) |
+
+18 incidents were raised to a higher tier as more racks joined. The ordering is right, but the separation is
+modest; the tiers are a triage order, not a forecast.
+
+**Root cause on the 134 scored incidents** (95 % Clopper-Pearson):
+
+| Method | Hits |
+|---|---|
+| Template view: RCA first-ranked hypothesis | 23/134 = 0.17 [0.11-0.25] |
+| Template view: RCA, any of the top 3 | 27/134 = 0.20 [0.14-0.28] |
+| Baseline: most frequent template in the window | 61/134 = 0.46 [0.37-0.54] |
+| Baseline: most frequent ERROR/CRITICAL template | 85/134 = 0.63 [0.55-0.72] |
+| Family view: first-failure family = family of the first alert line | 87/134 = 0.65 [0.56-0.73] |
+| Family view: = majority family of the alert lines | 100/134 = 0.75 [0.66-0.82] |
+| Family view: among the alert lines' families | 112/134 = 0.84 [0.76-0.89] |
+| Baseline: family of the most frequent suspicious template | 62/134 = 0.46 [0.38-0.55] |
+| Baseline: most common first family among earlier incidents | 56/134 = 0.42 [0.33-0.51] |
+
+What this shows:
+- **Family level: above both baselines** (0.65 vs 0.46 and 0.42 for the first alert line's family).
+- **Template level: still below the baselines** (0.17 vs 0.63). The first-ranked hypothesis is now the
+  first-failure family (186 of 187 incidents), whose cited template is the earliest cause line, not the
+  most frequent alert template. Reported as is; nothing was re-ranked on the labels.
+- 178 of 187 incidents have a strong or moderate hypothesis; 336 recommendations from 19 playbook rules.
+- Tests: `tests/unit/test_bgl_agents.py` (grouping, tiers, families, the truncated-graph fix, title and hint
+  length) and the rack-path case in `tests/integration/test_rca.py`.
+
 ## Running the tests
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1
@@ -217,3 +316,5 @@ Or run each part on its own:
 | 2026-12-08 (clean clone, Phase 5) | Fresh `git clone` of `feature/hardening` from GitHub into an empty folder, no `.env`, no data. `scripts\setup.ps1` exit 0 in 27.4 min (pip, npm, Zenodo download with MD5 check, every pipeline stage). Then `scripts\test.ps1 -E2E -Real` on that clone: 210 backend passed (real-data tests included), 44 frontend, build OK, 32 Playwright passed on the clone's real data. Reproduced exactly: template GA/FGA 0.979/0.965 (OpenStack); OpenStack early warning 4/4 labelled, lift 29.2; BGL lift 0.935 at risk ≥ 90; BGL root cause 22/96 vs baselines 28/96 and 50/96 | 95 % | 44 passed | OK |
 | 2026-12-08 (Phase 6, local) | 213 passed, 0 failed; ruff clean | 96 % of `logpulse` | 44 passed; typecheck clean; Playwright 32 passed (synthetic) and 38 passed on the real data (32 + 6 demo rehearsal) | Vite production build OK |
 | 2026-12-08 (GitHub CI, Phase 6) | Run 47996078181 on `develop` (and 47996078769 on `feature/final-eval`): backend, frontend and e2e jobs green. The demo rehearsal skips in CI (no real data). | – | – | – |
+| 2026-12-08 (BGL agents port, detector step, local) | 235 passed, 0 failed (22 new in `test_rack.py`); ruff clean | – | – | – |
+| 2026-12-08 (BGL agents port complete, local) | 248 passed, 0 failed; ruff clean. Offline advisor evaluation rerun: 48/48 as expected and grounded | 95 % of `logpulse` | 45 passed; typecheck clean; Playwright 32 passed (synthetic) and 38 passed on the real data (32 + 6 demo rehearsal, with the new BGL root-cause numbers) | Vite production build OK |

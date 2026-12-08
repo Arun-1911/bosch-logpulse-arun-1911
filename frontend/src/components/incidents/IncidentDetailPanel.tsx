@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
+import type { IncidentRiskTier, Tier } from "../../api/types";
 import { fmtDetector, fmtTs } from "../../lib/format";
 import { SeverityBadge } from "../detection/AnomalyTable";
 import { ErrorState, Loading } from "../StateViews";
@@ -16,11 +17,18 @@ export function IncidentDetailPanel({
     queryKey: ["incident", datasetId, incidentId],
     queryFn: ({ signal }) => api.incident(datasetId, incidentId, signal),
   });
+  // BGL rack incidents only; a 404 (no tiers for this dataset) simply hides the block
+  const tiers = useQuery({
+    queryKey: ["risk-tiers", datasetId],
+    queryFn: ({ signal }) => api.riskTiers(datasetId, signal),
+    retry: false,
+  });
   if (q.isPending) return <Loading label="Loading incident…" />;
   if (q.isError)
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const { incident: inc, anomalies, graph } = q.data;
   const title = new Map(anomalies.map((a) => [a.anomaly_id, a.title]));
+  const tier = tiers.data?.tiers.find((t) => t.incident_id === inc.incident_id);
   return (
     <section
       className="space-y-4"
@@ -54,6 +62,7 @@ export function IncidentDetailPanel({
           )}
         </dl>
       </div>
+      {tier && <TierBlock tier={tier} />}
       <div>
         <h4 className="text-xs font-medium text-slate-700">
           Member anomalies ({anomalies.length})
@@ -112,5 +121,41 @@ export function IncidentDetailPanel({
         <EvidenceGraphView graph={graph} />
       </div>
     </section>
+  );
+}
+
+const TIER_TONE: Record<Tier, string> = {
+  High: "bg-red-100 text-red-800",
+  Med: "bg-amber-100 text-amber-800",
+  Low: "bg-slate-100 text-slate-700",
+};
+
+function TierBlock({ tier }: { tier: IncidentRiskTier }) {
+  return (
+    <div
+      className="rounded border border-slate-200 p-3 text-xs"
+      data-testid="risk-tier"
+    >
+      <h4 className="font-medium text-slate-700">
+        Risk tier{" "}
+        <span className={`rounded px-1.5 py-0.5 ${TIER_TONE[tier.tier]}`}>
+          {tier.tier}
+        </span>
+        {tier.tier_now !== tier.tier && (
+          <span className="ml-1 text-slate-500">
+            → {tier.tier_now} at {fmtTs(tier.upgraded_at)}
+          </span>
+        )}
+      </h4>
+      <p className="mt-1 text-slate-500">
+        Decided at {fmtTs(tier.decided_at)} from the first 5 minutes; a table
+        lookup, not a probability. Owner: {tier.owner}.
+      </p>
+      <ul className="mt-1 list-disc pl-4 text-slate-700">
+        {tier.reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
