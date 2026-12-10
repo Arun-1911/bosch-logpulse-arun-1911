@@ -1,5 +1,127 @@
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+/*
+ * LogPulse design tokens: white surfaces, near-black ink, one red accent.
+ * Red is the brand colour (active navigation, primary actions, the pulse mark) and is used sparingly;
+ * status colours for severities stay separate and always come with a text label.
+ */
+@theme {
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  --color-brand-50: #fff1f2;
+  --color-brand-100: #ffe0e2;
+  --color-brand-200: #ffc5c9;
+  --color-brand-300: #ff9aa2;
+  --color-brand-400: #f75563;
+  --color-brand-500: #ec1a2c;
+  --color-brand-600: #e20015;
+  --color-brand-700: #bd0012;
+  --color-brand-800: #990211;
+  --color-brand-900: #7c0914;
+  --color-brand-950: #440208;
+
+  --color-ink: #0c0c0d;
+  --color-canvas: #fafafa;
+  --color-line: #ececee;
+
+  --animate-pulse-trace: pulse-trace 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes pulse-trace {
+    0% { stroke-dashoffset: 64; }
+    55%, 100% { stroke-dashoffset: -64; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--color-brand-100);
+    color: var(--color-brand-900);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-neutral-400);
+  }
+  select,
+  input[type="text"],
+  input[type="search"],
+  textarea {
+    border-color: var(--color-neutral-200);
+    border-radius: 8px;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--color-brand-600);
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink;
+  }
+  .page-lede {
+    @apply mt-1 text-sm text-neutral-500;
+  }
+  .eyebrow {
+    @apply text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase;
+  }
+  .surface {
+    @apply rounded-xl border border-line bg-white;
+  }
+  .notes {
+    @apply rounded-xl border border-line bg-white text-xs text-neutral-600;
+  }
+  .notes > summary {
+    @apply flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-medium text-neutral-500 select-none hover:text-ink;
+  }
+  .notes > summary::-webkit-details-marker {
+    display: none;
+  }
+  .notes > summary::before {
+    content: "";
+    @apply size-1.5 rotate-45 border-r-[1.5px] border-b-[1.5px] border-current transition-transform;
+    transform: rotate(-45deg);
+  }
+  .notes[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  .notes > ul {
+    @apply space-y-1.5 border-t border-line px-4 py-3 leading-relaxed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -55,13 +55,13 @@ export function AnomalyTable({
     setSelected(null);
   };
   const select =
-    "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm";
+    "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm";
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Detector</span>
+          <span className="text-neutral-500">Detector</span>
           <select
             aria-label="Detector"
             className={select}
@@ -81,7 +81,7 @@ export function AnomalyTable({
           </select>
         </label>
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Severity</span>
+          <span className="text-neutral-500">Severity</span>
           <select
             aria-label="Severity"
             className={select}
@@ -100,7 +100,7 @@ export function AnomalyTable({
           </select>
         </label>
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">Sort</span>
+          <span className="text-neutral-500">Sort</span>
           <select
             aria-label="Sort"
             className={select}
@@ -114,7 +114,7 @@ export function AnomalyTable({
             <option value="score">Score</option>
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-slate-600">
+        <label className="flex items-center gap-1.5 text-neutral-600">
           <input
             type="checkbox"
             checked={baselines || isBaseline}
@@ -130,7 +130,7 @@ export function AnomalyTable({
       {q.isPending && <Loading label="Loading anomalies…" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data && q.data.total === 0 && (
-        <p className="p-4 text-sm text-slate-500">
+        <p className="p-4 text-sm text-neutral-500">
           No anomalies match these filters.
         </p>
       )}
@@ -141,7 +141,7 @@ export function AnomalyTable({
               className="w-full text-left text-xs"
               data-testid="anomaly-table"
             >
-              <thead className="text-slate-500">
+              <thead className="text-neutral-500">
                 <tr>
                   <th className="py-1 pr-2 font-medium">Detected at</th>
                   <th className="py-1 pr-2 font-medium">Severity</th>
@@ -164,7 +164,7 @@ export function AnomalyTable({
                         a.anomaly_id === selected ? null : a.anomaly_id,
                       )
                     }
-                    className={`cursor-pointer border-t border-slate-100 align-top hover:bg-slate-50 ${a.anomaly_id === selected ? "bg-sky-50" : ""}`}
+                    className={`cursor-pointer border-t border-neutral-100 align-top hover:bg-neutral-50 ${a.anomaly_id === selected ? "bg-neutral-100/70 shadow-[inset_2px_0_0_var(--color-brand-600)]" : ""}`}
                   >
                     <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
                       {fmtTs(a.detected_at ?? a.start_ts)}
@@ -178,11 +178,11 @@ export function AnomalyTable({
                     <td className="py-1.5 pr-2">
                       <button
                         type="button"
-                        className="text-left font-medium text-slate-800 hover:underline"
+                        className="text-left font-medium text-neutral-800 hover:underline"
                       >
                         {a.title}
                       </button>
-                      <span className="block text-slate-500">{a.summary}</span>
+                      <span className="block text-neutral-500">{a.summary}</span>
                     </td>
                     <td className="py-1.5 text-right whitespace-nowrap tabular-nums">
                       {a.score.toFixed(1)} / {a.threshold.toFixed(1)}
@@ -192,7 +192,7 @@ export function AnomalyTable({
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>
               {offset + 1}–{Math.min(offset + PAGE, q.data.total)} of{" "}
               {q.data.total.toLocaleString("en-US")}
@@ -202,7 +202,7 @@ export function AnomalyTable({
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset(offset - PAGE)}
-                className="text-sky-700 disabled:text-slate-300"
+                className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
               >
                 Previous
               </button>
@@ -210,7 +210,7 @@ export function AnomalyTable({
                 type="button"
                 disabled={offset + PAGE >= q.data.total}
                 onClick={() => setOffset(offset + PAGE)}
-                className="text-sky-700 disabled:text-slate-300"
+                className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
               >
                 Next
               </button>

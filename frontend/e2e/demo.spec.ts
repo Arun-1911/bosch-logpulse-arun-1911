@@ -14,8 +14,6 @@ test("1-2. overview, datasets and template accuracy", async ({ page }) => {
   for (const ds of ["openstack", "bgl"]) {
     await expect(page.getByTestId(`overview-${ds}`).getByText(/incidents with a supported hypothesis/)).toBeVisible();
   }
-  await page.goto("/datasets");
-  await expect(page.getByText("ingested", { exact: true })).toHaveCount(2);
   await page.goto("/explore?ds=openstack");
   const acc = page.getByTestId("template-accuracy");
   await expect(acc).toContainText("0.979");

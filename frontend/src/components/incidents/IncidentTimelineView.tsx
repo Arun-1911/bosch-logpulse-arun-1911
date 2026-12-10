@@ -22,7 +22,7 @@ const KIND_TONE: Partial<Record<TimelineKind, string>> = {
   first_sign: "bg-violet-50 text-violet-700",
   tier: "bg-amber-50 text-amber-800",
   tier_raised: "bg-amber-50 text-amber-800",
-  expected_clear: "bg-sky-50 text-sky-700",
+  expected_clear: "bg-brand-50 text-brand-700",
 };
 
 const t = (ts: string) => Date.parse(ts);
@@ -30,13 +30,13 @@ const t = (ts: string) => Date.parse(ts);
 export function RecoveryLine({ r }: { r: IncidentRecovery }) {
   if (r.median_min === null)
     return (
-      <p className="text-xs text-slate-500" data-testid="recovery">
+      <p className="text-xs text-neutral-500" data-testid="recovery">
         Expected time to clear: not enough earlier incidents ({r.earlier}) had
         ended when this one began.
       </p>
     );
   return (
-    <p className="text-xs text-slate-700" data-testid="recovery">
+    <p className="text-xs text-neutral-700" data-testid="recovery">
       <span className="font-medium">Expected time to clear:</span> earlier
       incidents ({r.basis}, {r.earlier}) lasted a median of{" "}
       <span className="tabular-nums font-medium">{r.median_min} min</span>{" "}
@@ -99,12 +99,12 @@ export function IncidentTimelineView({
   return (
     <div className="space-y-2" data-testid="incident-timeline">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-xs font-medium text-slate-700">
+        <h4 className="text-xs font-medium text-neutral-700">
           Timeline and replay
         </h4>
         <button
           type="button"
-          className="rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50"
+          className="rounded border border-neutral-300 px-2 py-0.5 text-xs hover:bg-neutral-50"
           onClick={() => {
             if (playing) setPlaying(false);
             else {
@@ -118,7 +118,7 @@ export function IncidentTimelineView({
         {step !== null && (
           <button
             type="button"
-            className="rounded px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50"
+            className="rounded px-2 py-0.5 text-xs text-neutral-500 hover:bg-neutral-50"
             onClick={() => {
               setPlaying(false);
               setStep(null);
@@ -128,7 +128,7 @@ export function IncidentTimelineView({
           </button>
         )}
         <span
-          className="text-xs tabular-nums text-slate-500"
+          className="text-xs tabular-nums text-neutral-500"
           data-testid="replay-clock"
         >
           {now === null
@@ -151,7 +151,7 @@ export function IncidentTimelineView({
         />
       )}
       {tl.recovery && <RecoveryLine r={tl.recovery} />}
-      <ol className="space-y-1 border-l border-slate-200 pl-3 text-xs">
+      <ol className="space-y-1 border-l border-neutral-200 pl-3 text-xs">
         {tl.events.map((e, i) => {
           const on = visible(e.known_at);
           return (
@@ -160,26 +160,26 @@ export function IncidentTimelineView({
               className={on ? "" : "opacity-30"}
               data-known={on ? "yes" : "no"}
             >
-              <span className="tabular-nums text-slate-500">
+              <span className="tabular-nums text-neutral-500">
                 {fmtTs(e.ts)}
               </span>{" "}
               <span
-                className={`rounded px-1 py-px text-[10px] font-medium ${KIND_TONE[e.kind] ?? "bg-slate-100 text-slate-600"}`}
+                className={`rounded px-1 py-px text-[10px] font-medium ${KIND_TONE[e.kind] ?? "bg-neutral-100 text-neutral-600"}`}
               >
                 {KIND_LABEL[e.kind]}
               </span>{" "}
-              <span className="text-slate-800">{e.title}</span>
+              <span className="text-neutral-800">{e.title}</span>
               {e.known_at === null && (
-                <span className="text-slate-400"> · retrospective</span>
+                <span className="text-neutral-400"> · retrospective</span>
               )}
               {e.detail && (
-                <div className="ml-1 text-slate-500">{e.detail}</div>
+                <div className="ml-1 text-neutral-500">{e.detail}</div>
               )}
             </li>
           );
         })}
       </ol>
-      <p className="text-[11px] text-slate-400">{tl.notes[1]}</p>
+      <p className="text-[11px] text-neutral-400">{tl.notes[1]}</p>
     </div>
   );
 }

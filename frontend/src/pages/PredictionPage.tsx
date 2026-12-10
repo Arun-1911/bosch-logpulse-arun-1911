@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../components/Notes";
+import { KpiGrid } from "../components/KpiGrid";
 import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { Forecast, Precursor, PredictionRun } from "../api/types";
@@ -17,14 +19,8 @@ export function PredictionPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Prediction &amp; risk
-          </h1>
-          <p className="text-sm text-slate-500">
-            Warnings issued in a time-ordered replay, using only what was known
-            at the time. The risk index ranks a score against earlier scores; it
-            is not a probability.
-          </p>
+          <h1 className="page-title">Prediction &amp; risk</h1>
+          <p className="page-lede">Early warnings from a time-ordered replay. The risk index is relative, not a probability.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -126,32 +122,17 @@ function RunFacts({ r }: { r: PredictionRun }) {
   ];
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {facts.map(([label, value, hint]) => (
-          <div
-            key={label}
-            className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
-          >
-            <dt className="text-xs text-slate-500">{label}</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
-              {value}
-            </dd>
-            <dd className="text-[11px] text-slate-400">{hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-slate-700">
-        <span className="font-medium">Target: </span>
+      <KpiGrid facts={facts} />
+      <p className="text-sm text-neutral-600">
+        <span className="font-medium text-ink">Target: </span>
         {r.target_definition}
       </p>
-      <p className="text-xs text-slate-600">{r.method}</p>
-      {r.notes.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-slate-500">
-          {r.notes.map((n) => (
-            <li key={n}>• {n}</li>
-          ))}
-        </ul>
-      )}
+      <Notes title="Method">
+        <li>{r.method}</li>
+        {r.notes.map((n) => (
+          <li key={n}>• {n}</li>
+        ))}
+      </Notes>
     </div>
   );
 }
@@ -165,7 +146,7 @@ function RiskPanel({ datasetId }: { datasetId: string }) {
   if (q.isError)
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (q.data.points.length === 0)
-    return <p className="p-4 text-sm text-slate-500">No scored hours.</p>;
+    return <p className="p-4 text-sm text-neutral-500">No scored hours.</p>;
   return <RiskChart series={q.data} />;
 }
 
@@ -193,7 +174,7 @@ function WarningsTable({
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (q.data.total === 0)
     return (
-      <p className="p-4 text-sm text-slate-500">No warnings were issued.</p>
+      <p className="p-4 text-sm text-neutral-500">No warnings were issued.</p>
     );
   return (
     <div className="space-y-2">
@@ -202,7 +183,7 @@ function WarningsTable({
           className="w-full text-left text-xs"
           data-testid="warnings-table"
         >
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Issued at</th>
               <th className="py-1 pr-2 font-medium">
@@ -228,7 +209,7 @@ function WarningsTable({
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="flex items-center justify-between text-xs text-neutral-500">
         <span>
           {offset + 1}–{Math.min(offset + PAGE, q.data.total)} of{" "}
           {fmtInt(q.data.total)}
@@ -238,7 +219,7 @@ function WarningsTable({
             type="button"
             disabled={offset === 0}
             onClick={() => setOffset(offset - PAGE)}
-            className="text-sky-700 disabled:text-slate-300"
+            className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
           >
             Previous
           </button>
@@ -246,7 +227,7 @@ function WarningsTable({
             type="button"
             disabled={offset + PAGE >= q.data.total}
             onClick={() => setOffset(offset + PAGE)}
-            className="text-sky-700 disabled:text-slate-300"
+            className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
           >
             Next
           </button>
@@ -261,7 +242,7 @@ function WarningRow({ f, system }: { f: Forecast; system: boolean }) {
     ? f.drivers.filter((d) => d.contribution > 0).slice(0, 3)
     : f.drivers;
   return (
-    <tr className="border-t border-slate-100 align-top tabular-nums">
+    <tr className="border-t border-neutral-100 align-top tabular-nums">
       <td className="py-1 pr-2 whitespace-nowrap">{fmtTs(f.issued_at)}</td>
       <td className="py-1 pr-2">
         <code className="text-[11px]">
@@ -281,7 +262,7 @@ function WarningRow({ f, system }: { f: Forecast; system: boolean }) {
                 {fmtFeature(d)} ={" "}
                 {system ? fmtValue(d.value) : fmtDuration(d.value)}
                 {system && (
-                  <span className="text-slate-400">
+                  <span className="text-neutral-400">
                     {" "}
                     (+{d.contribution.toFixed(2)})
                   </span>
@@ -289,13 +270,13 @@ function WarningRow({ f, system }: { f: Forecast; system: boolean }) {
               </span>
             ))}
       </td>
-      <td className="py-1 text-slate-600">
+      <td className="py-1 text-neutral-600">
         {f.evidence.slice(0, 3).map((e) => (
           <span
             key={`${e.kind}-${e.ref}-${e.note}`}
             className="block break-all"
           >
-            <span className="text-slate-400">{e.kind}</span> {e.note || e.ref}
+            <span className="text-neutral-400">{e.kind}</span> {e.note || e.ref}
           </span>
         ))}
       </td>
@@ -306,19 +287,19 @@ function WarningRow({ f, system }: { f: Forecast; system: boolean }) {
 function PrecursorTable({ rows }: { rows: Precursor[] }) {
   if (rows.length === 0)
     return (
-      <p className="p-4 text-sm text-slate-500">
+      <p className="p-4 text-sm text-neutral-500">
         No template passed the screen (q ≤ 0.05 after Benjamini–Hochberg).
       </p>
     );
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs" data-testid="precursor-table">
-        <caption className="mb-1 text-left text-slate-500">
+        <caption className="mb-1 text-left text-neutral-500">
           Quiet hours containing the template that were followed by a
           severe-activity onset, against other quiet hours. One-sided Fisher
           exact test, Benjamini–Hochberg q.
         </caption>
-        <thead className="text-slate-500">
+        <thead className="text-neutral-500">
           <tr>
             <th className="py-1 pr-2 font-medium">Template</th>
             <th className="py-1 pr-2 text-right font-medium">
@@ -332,13 +313,13 @@ function PrecursorTable({ rows }: { rows: Precursor[] }) {
           {rows.map((p) => (
             <tr
               key={p.template_id}
-              className="border-t border-slate-100 align-top tabular-nums"
+              className="border-t border-neutral-100 align-top tabular-nums"
             >
               <td className="py-1 pr-2">
-                <code className="mr-1 text-[11px] text-slate-700">
+                <code className="mr-1 text-[11px] text-neutral-700">
                   {p.template_id}
                 </code>
-                <span className="break-all text-slate-600">{p.template}</span>
+                <span className="break-all text-neutral-600">{p.template}</span>
               </td>
               <td className="py-1 pr-2 text-right whitespace-nowrap">
                 {p.followed}/{p.present}

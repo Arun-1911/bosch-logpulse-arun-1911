@@ -12,14 +12,8 @@ export function RecommendationsPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Recommendations
-          </h1>
-          <p className="text-sm text-slate-500">
-            Preventive and corrective actions, grouped by the playbook rule that
-            produced them. Each one acts on a supported root-cause hypothesis
-            and cites its evidence.
-          </p>
+          <h1 className="page-title">Recommendations</h1>
+          <p className="page-lede">Playbook actions, each acting on a supported hypothesis.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -59,7 +53,7 @@ function DatasetRecommendations({ datasetId }: { datasetId: string }) {
     );
   return (
     <div className="space-y-4" data-testid={`recommendations-${datasetId}`}>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-neutral-500">
         The wording comes from a declared playbook written for LogPulse (matched
         by hypothesis kind and keywords in the template text); the facts and
         evidence come from the analysis. Each card shows the highest-priority
@@ -84,7 +78,7 @@ function DatasetRecommendations({ datasetId }: { datasetId: string }) {
             <RecommendationItem r={s.example} />
           </ul>
           <p
-            className="mt-2 text-xs text-slate-600"
+            className="mt-2 text-xs text-neutral-600"
             data-testid="rec-incidents"
           >
             Incidents:{" "}
@@ -92,7 +86,7 @@ function DatasetRecommendations({ datasetId }: { datasetId: string }) {
               <span key={id}>
                 {i > 0 && ", "}
                 <Link
-                  className="text-sky-700 hover:underline"
+                  className="font-medium text-ink hover:text-brand-700"
                   to={`/root-cause?ds=${datasetId}&incident=${id}`}
                 >
                   {id}

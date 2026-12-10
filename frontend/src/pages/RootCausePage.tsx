@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { KpiGrid } from "../components/KpiGrid";
+import { Notes } from "../components/Notes";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
@@ -22,12 +24,8 @@ export function RootCausePage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Root cause</h1>
-          <p className="text-sm text-slate-500">
-            For each incident, explanations tested against data from before it,
-            ranked by how unusual they are. They show where to look first; they
-            do not prove a cause.
-          </p>
+          <h1 className="page-title">Root cause</h1>
+          <p className="page-lede">Hypotheses tested against earlier data. They show where to look, not proof.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -102,26 +100,13 @@ function RunFacts({ r }: { r: RcaRun }) {
   ];
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {facts.map(([label, value, hint]) => (
-          <div
-            key={label}
-            className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
-          >
-            <dt className="text-xs text-slate-500">{label}</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
-              {value}
-            </dd>
-            <dd className="text-[11px] text-slate-400">{hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-slate-600">{r.method}</p>
-      <ul className="space-y-0.5 text-xs text-slate-500">
+      <KpiGrid facts={facts} />
+      <Notes title="Method">
+        <li>{r.method}</li>
         {r.notes.map((n) => (
           <li key={n}>• {n}</li>
         ))}
-      </ul>
+      </Notes>
     </div>
   );
 }
@@ -150,12 +135,12 @@ function Browser({ datasetId }: { datasetId: string }) {
     setParams(next, { replace: true });
   };
   const current = selected ?? q.data?.items[0]?.incident_id ?? null;
-  const cls = "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm";
+  const cls = "rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm";
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
-          <span className="text-slate-500">First-ranked</span>
+          <span className="text-neutral-500">First-ranked</span>
           <select
             aria-label="First-ranked kind"
             className={cls}
@@ -174,7 +159,7 @@ function Browser({ datasetId }: { datasetId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-slate-600">
+        <label className="flex items-center gap-1.5 text-neutral-600">
           <input
             type="checkbox"
             checked={explainedOnly}
@@ -190,7 +175,7 @@ function Browser({ datasetId }: { datasetId: string }) {
       {q.isPending && <Loading label="Loading analyses…" />}
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data && q.data.total === 0 && (
-        <p className="p-4 text-sm text-slate-500">
+        <p className="p-4 text-sm text-neutral-500">
           No incidents match these filters.
         </p>
       )}
@@ -198,7 +183,7 @@ function Browser({ datasetId }: { datasetId: string }) {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
             <ul
-              className="divide-y divide-slate-100 rounded border border-slate-200"
+              className="divide-y divide-neutral-100 rounded border border-neutral-200"
               data-testid="rca-list"
             >
               {q.data.items.map((a) => (
@@ -207,15 +192,15 @@ function Browser({ datasetId }: { datasetId: string }) {
                     type="button"
                     onClick={() => choose(a.incident_id)}
                     aria-current={a.incident_id === current}
-                    className={`w-full px-3 py-2 text-left text-xs hover:bg-slate-50 ${a.incident_id === current ? "bg-sky-50" : ""}`}
+                    className={`w-full px-3 py-2 text-left text-xs hover:bg-neutral-50 ${a.incident_id === current ? "bg-neutral-100/70 shadow-[inset_2px_0_0_var(--color-brand-600)]" : ""}`}
                   >
                     <span className="flex items-center gap-2">
                       <SeverityBadge severity={a.severity} />
-                      <span className="font-medium text-slate-800">
+                      <span className="font-medium text-neutral-800">
                         {a.title}
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-slate-500">
+                    <span className="mt-0.5 block text-neutral-500">
                       {a.incident_id} · {fmtTs(a.start_ts)} ·{" "}
                       {a.hypotheses[0]
                         ? KIND_LABEL[a.hypotheses[0].kind]
@@ -225,7 +210,7 @@ function Browser({ datasetId }: { datasetId: string }) {
                 </li>
               ))}
             </ul>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-2 flex items-center justify-between text-xs text-neutral-500">
               <span>
                 {offset + 1}–{Math.min(offset + PAGE, q.data.total)} of{" "}
                 {fmtInt(q.data.total)}
@@ -235,7 +220,7 @@ function Browser({ datasetId }: { datasetId: string }) {
                   type="button"
                   disabled={offset === 0}
                   onClick={() => (setOffset(offset - PAGE), choose(null))}
-                  className="text-sky-700 disabled:text-slate-300"
+                  className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
                 >
                   Previous
                 </button>
@@ -243,7 +228,7 @@ function Browser({ datasetId }: { datasetId: string }) {
                   type="button"
                   disabled={offset + PAGE >= q.data.total}
                   onClick={() => (setOffset(offset + PAGE), choose(null))}
-                  className="text-sky-700 disabled:text-slate-300"
+                  className="rounded-full border border-line px-3 py-1 font-medium text-ink transition-colors hover:border-ink disabled:border-transparent disabled:text-neutral-300"
                 >
                   Next
                 </button>
@@ -281,21 +266,21 @@ function Detail({
       <div>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <SeverityBadge severity={a.severity} />
-          <span className="font-semibold text-slate-900">{a.title}</span>
+          <span className="font-semibold text-ink">{a.title}</span>
         </p>
-        <p className="mt-0.5 text-xs text-slate-500">
+        <p className="mt-0.5 text-xs text-neutral-500">
           {a.incident_id} · {fmtTs(a.start_ts)} to {fmtTs(a.end_ts)} ·{" "}
           {a.templates_tested} templates tested against{" "}
           {fmtInt(a.baseline_bins)} earlier bins
         </p>
-        <p className="mt-2 text-sm text-slate-800">{a.summary}</p>
+        <p className="mt-2 text-sm text-neutral-800">{a.summary}</p>
       </div>
       <section>
-        <h3 className="mb-1 text-xs font-semibold text-slate-700">
+        <h3 className="mb-1 text-xs font-semibold text-neutral-700">
           Ranked hypotheses
         </h3>
         {a.hypotheses.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-neutral-500">
             None is supported by the logs.
           </p>
         ) : (
@@ -308,7 +293,7 @@ function Detail({
       </section>
       {a.considered.length > 0 && (
         <details data-testid="considered">
-          <summary className="cursor-pointer text-xs font-semibold text-slate-700">
+          <summary className="cursor-pointer text-xs font-semibold text-neutral-700">
             Checked and ruled out ({a.considered.length})
           </summary>
           <ul className="mt-2 space-y-2">
@@ -319,11 +304,11 @@ function Detail({
         </details>
       )}
       <section>
-        <h3 className="mb-1 text-xs font-semibold text-slate-700">
+        <h3 className="mb-1 text-xs font-semibold text-neutral-700">
           Recommendations
         </h3>
         {recommendations.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-neutral-500">
             No recommendation: no hypothesis is supported.
           </p>
         ) : (
@@ -338,11 +323,11 @@ function Detail({
           </ul>
         )}
       </section>
-      <ul className="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <Notes>
         {a.caveats.map((c) => (
           <li key={c}>• {c}</li>
         ))}
-      </ul>
+      </Notes>
     </div>
   );
 }
@@ -367,11 +352,11 @@ function RcaEvaluationView({ datasetId }: { datasetId: string }) {
     <div className="space-y-3" data-testid="rca-evaluation">
       {ev.scores.length > 0 && (
         <table className="w-full text-left text-xs">
-          <caption className="mb-1 text-left text-slate-500">
+          <caption className="mb-1 text-left text-neutral-500">
             Incidents where the pick points at the dominant labelled failure
             category (95% Clopper–Pearson).
           </caption>
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Method</th>
               <th className="py-1 text-right font-medium">Hits</th>
@@ -383,11 +368,11 @@ function RcaEvaluationView({ datasetId }: { datasetId: string }) {
               return (
                 <tr
                   key={s.method}
-                  className={`border-t border-slate-100 tabular-nums ${baseline ? "text-slate-500" : ""}`}
+                  className={`border-t border-neutral-100 tabular-nums ${baseline ? "text-neutral-500" : ""}`}
                 >
                   <td className="py-1 pr-2">
                     {baseline && (
-                      <span className="mr-1 rounded bg-slate-100 px-1 text-[10px] text-slate-600">
+                      <span className="mr-1 rounded bg-neutral-100 px-1 text-[10px] text-neutral-600">
                         baseline
                       </span>
                     )}
@@ -404,7 +389,7 @@ function RcaEvaluationView({ datasetId }: { datasetId: string }) {
       )}
       {checks.length > 0 && (
         <table className="w-full text-left text-xs" data-testid="rca-checks">
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Labelled instance</th>
               <th className="py-1 font-medium">First-ranked hypothesis</th>
@@ -412,7 +397,7 @@ function RcaEvaluationView({ datasetId }: { datasetId: string }) {
           </thead>
           <tbody>
             {checks.map(([unit, text]) => (
-              <tr key={unit} className="border-t border-slate-100 align-top">
+              <tr key={unit} className="border-t border-neutral-100 align-top">
                 <td className="py-1 pr-2">
                   <code className="text-[11px]">{unit.slice(0, 8)}</code>
                 </td>
@@ -422,12 +407,12 @@ function RcaEvaluationView({ datasetId }: { datasetId: string }) {
           </tbody>
         </table>
       )}
-      <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <Notes>
         {ev.notes.map((n) => (
           <li key={n}>• {n}</li>
         ))}
-      </ul>
-      <p className="text-[11px] text-slate-400">
+      </Notes>
+      <p className="text-[11px] text-neutral-400">
         Root-cause config {ev.rca_config_hash} · evaluated{" "}
         {fmtTs(ev.generated_at)}
       </p>

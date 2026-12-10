@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../Notes";
 import { api, ApiError } from "../../api/client";
 import { fmtRate, fmtTs } from "../../lib/format";
 import { EmptyState, ErrorState, Loading } from "../StateViews";
@@ -27,10 +28,10 @@ export function CorrelationEvaluationView({
     <div className="space-y-3" data-testid="correlation-evaluation">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <caption className="mb-1 text-left text-slate-500">
+          <caption className="mb-1 text-left text-neutral-500">
             95% Clopper–Pearson intervals. Unlabelled segments are not scored.
           </caption>
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Segment</th>
               <th className="py-1 pr-2 text-right font-medium">Anomalies</th>
@@ -50,12 +51,12 @@ export function CorrelationEvaluationView({
             {ev.scores.map((s) => (
               <tr
                 key={s.segment}
-                className="border-t border-slate-100 tabular-nums"
+                className="border-t border-neutral-100 tabular-nums"
               >
                 <td className="py-1 pr-2">
                   {s.segment}
                   {!s.labelled && (
-                    <span className="block text-[11px] text-slate-400">
+                    <span className="block text-[11px] text-neutral-400">
                       no labels
                     </span>
                   )}
@@ -81,7 +82,7 @@ export function CorrelationEvaluationView({
         </table>
       </div>
       {placed.length > 0 && (
-        <p className="text-xs text-slate-600" data-testid="positive-incidents">
+        <p className="text-xs text-neutral-600" data-testid="positive-incidents">
           Labelled instances:{" "}
           {placed.map(([u, i], k) => (
             <span key={u}>
@@ -92,12 +93,12 @@ export function CorrelationEvaluationView({
           ))}
         </p>
       )}
-      <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <Notes>
         {ev.notes.map((n) => (
           <li key={n}>• {n}</li>
         ))}
-      </ul>
-      <p className="text-[11px] text-slate-400">
+      </Notes>
+      <p className="text-[11px] text-neutral-400">
         Correlation config {ev.correlation_config_hash} · evaluated{" "}
         {fmtTs(ev.generated_at)}
       </p>

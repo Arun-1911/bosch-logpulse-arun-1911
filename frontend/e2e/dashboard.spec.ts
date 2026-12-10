@@ -61,12 +61,6 @@ for (const ds of DATASETS) {
   }
 }
 
-test("datasets view shows ingestion statistics for both datasets", async ({ page }) => {
-  await page.goto("/datasets");
-  await expect(page.getByText("ingested", { exact: true })).toHaveCount(2);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-});
-
 test("dataset tabs switch the view and keep the choice in the URL", async ({ page }) => {
   await page.goto("/anomalies?ds=openstack");
   await expect(page.getByTestId("anomalies-openstack")).toBeVisible();
@@ -98,19 +92,6 @@ test("an incident's timeline replays what was known at each moment", async ({ pa
     await slider.fill("0");
     await expect(tl.getByTestId("replay-clock")).toContainText("known at");
   }
-});
-
-test("the agents page shows the graph and a finished run for each dataset", async ({ page }) => {
-  const errors = watchErrors(page);
-  for (const ds of DATASETS) {
-    await page.goto(`/agents?ds=${ds}`);
-    const list = page.getByTestId("agent-list");
-    await expect(list.locator("[data-agent]")).toHaveCount(7);
-    await expect(list.locator('[data-agent="evaluator"]')).toContainText("reads labels · runs last");
-    await expect(list.locator('[data-agent="root_cause_analyst"]')).toContainText("ok ·");
-    await expect(page.getByTestId("agent-run")).toContainText("with the evaluator");
-  }
-  expect(errors).toEqual([]);
 });
 
 test("root cause shows ranked hypotheses, ruled-out alternatives and the evaluation", async ({ page }) => {

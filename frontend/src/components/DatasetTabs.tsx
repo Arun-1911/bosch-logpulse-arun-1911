@@ -37,7 +37,7 @@ export function DatasetTabs({
     <div
       role="tablist"
       aria-label="Dataset"
-      className="flex gap-1 rounded-lg bg-slate-100 p-1"
+      className="inline-flex gap-0.5 rounded-full border border-line bg-white p-1"
     >
       {ingested.map((d) => (
         <button
@@ -46,7 +46,7 @@ export function DatasetTabs({
           role="tab"
           aria-selected={d.dataset_id === current}
           onClick={() => onSelect(d.dataset_id)}
-          className={`rounded-md px-3 py-1 text-sm ${d.dataset_id === current ? "bg-white font-medium text-slate-900 shadow-sm" : "text-slate-600"}`}
+          className={`rounded-full px-3.5 py-1.5 text-[13px] whitespace-nowrap transition-colors ${d.dataset_id === current ? "bg-ink font-medium text-white" : "text-neutral-500 hover:text-ink"}`}
         >
           {d.name}
         </button>
