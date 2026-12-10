@@ -28,10 +28,17 @@ class Settings(BaseSettings):
         default=None, validation_alias=AliasChoices("ANTHROPIC_API_KEY", "LOGPULSE_ANTHROPIC_API_KEY")
     )
     advisor_model: str = "claude-opus-5-5"
-    advisor_mode: Literal["auto", "claude", "offline"] = Field(
-        default="auto", description="auto: Claude if configured, else offline"
+    advisor_mode: Literal["auto", "claude", "groq", "offline"] = Field(
+        default="auto", description="auto: Claude if configured, else Groq if configured, else offline"
     )
     advisor_max_turns: int = 8
+    # Groq (or any OpenAI-compatible chat API, e.g. a local Ollama at http://localhost:11434/v1). The key is
+    # read from GROQ_API_KEY; it is needed only for this mode.
+    groq_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("GROQ_API_KEY", "LOGPULSE_GROQ_API_KEY")
+    )
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
 
     @property
     def raw_dir(self) -> Path:

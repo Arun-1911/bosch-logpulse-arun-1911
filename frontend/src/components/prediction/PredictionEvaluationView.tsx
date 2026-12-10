@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../Notes";
 import { api, ApiError } from "../../api/client";
 import type { LeadTimeScore } from "../../api/types";
 import { fmtDuration, fmtPct, fmtRate, fmtTs } from "../../lib/format";
@@ -32,10 +33,10 @@ export function PredictionEvaluationView({ datasetId }: { datasetId: string }) {
       {groups.map(([against, rows]) => (
         <div key={against} className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <caption className="mb-1 text-left font-medium text-slate-700">
+            <caption className="mb-1 text-left font-medium text-neutral-700">
               {AGAINST[against]}
             </caption>
-            <thead className="text-slate-500">
+            <thead className="text-neutral-500">
               <tr>
                 <th className="py-1 pr-2 font-medium">Segment</th>
                 <th className="py-1 pr-2 font-medium">Method</th>
@@ -58,12 +59,12 @@ export function PredictionEvaluationView({ datasetId }: { datasetId: string }) {
                 return (
                   <tr
                     key={`${s.segment}-${s.method}`}
-                    className={`border-t border-slate-100 tabular-nums ${baseline ? "text-slate-500" : ""}`}
+                    className={`border-t border-neutral-100 tabular-nums ${baseline ? "text-neutral-500" : ""}`}
                   >
                     <td className="py-1 pr-2">{s.segment}</td>
                     <td className="py-1 pr-2">
                       {baseline && (
-                        <span className="mr-1 rounded bg-slate-100 px-1 text-[10px] text-slate-600">
+                        <span className="mr-1 rounded bg-neutral-100 px-1 text-[10px] text-neutral-600">
                           baseline
                         </span>
                       )}
@@ -92,7 +93,7 @@ export function PredictionEvaluationView({ datasetId }: { datasetId: string }) {
                     <td className="py-1 text-right whitespace-nowrap">
                       {fmtDuration(s.median_lead_s)}
                       {s.lead_quartiles_s.length === 3 && (
-                        <span className="text-slate-400">
+                        <span className="text-neutral-400">
                           {" "}
                           ({fmtDuration(s.lead_quartiles_s[0])}–
                           {fmtDuration(s.lead_quartiles_s[2])})
@@ -106,16 +107,16 @@ export function PredictionEvaluationView({ datasetId }: { datasetId: string }) {
           </table>
         </div>
       ))}
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-neutral-500">
         95% Clopper–Pearson intervals. Lift = precision ÷ base rate: 1× is no
         better than warning at random.
       </p>
-      <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <Notes>
         {ev.notes.map((n) => (
           <li key={n}>• {n}</li>
         ))}
-      </ul>
-      <p className="text-[11px] text-slate-400">
+      </Notes>
+      <p className="text-[11px] text-neutral-400">
         Prediction config {ev.prediction_config_hash} · evaluated{" "}
         {fmtTs(ev.generated_at)}
       </p>

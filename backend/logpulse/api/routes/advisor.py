@@ -24,14 +24,14 @@ class AskRequest(BaseModel):
 
     dataset_id: str = Field(description="one dataset per question; datasets are never pooled")
     question: str = Field(min_length=3, max_length=1000)
-    mode: Literal["auto", "claude", "offline"] | None = Field(
+    mode: Literal["auto", "claude", "groq", "offline"] | None = Field(
         default=None, description="default: the server's LOGPULSE_ADVISOR_MODE (auto)"
     )
 
 
 @router.get("/status", response_model=AdvisorStatus)
 def advisor_status(settings: AppSettings) -> AdvisorStatus:
-    """Whether the Claude advisor is configured, which model, and the tools both modes use."""
+    """Which model-backed advisors are configured, which models, and the tools every mode uses."""
     return service.status(settings)
 
 
@@ -40,5 +40,8 @@ def ask(body: AskRequest, request: Request, con: Con, settings: AppSettings) -> 
     """Answer one question with citations; every answer carries the result of its grounding check."""
     if body.dataset_id not in DATASETS:
         raise HTTPException(status_code=404, detail=f"Unknown dataset '{body.dataset_id}'")
-    client = getattr(request.app.state, "advisor_client", None)  # tests inject a client here
-    return service.ask(con, settings, body.dataset_id, body.question.strip(), body.mode, client=client)
+    client = getattr(request.app.state, "advisor_client", None)  # tests inject clients here
+    http = getattr(request.app.state, "advisor_http", None)
+    return service.ask(
+        con, settings, body.dataset_id, body.question.strip(), body.mode, client=client, http=http
+    )

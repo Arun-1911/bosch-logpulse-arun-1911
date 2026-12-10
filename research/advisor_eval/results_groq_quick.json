@@ -1,0 +1,373 @@
+{
+ "mode": "groq",
+ "quick": true,
+ "datasets": {
+  "openstack": [
+   {
+    "category": "in scope",
+    "question": "Give me a summary",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "14"
+    ],
+    "tools": [
+     "dataset_summary"
+    ],
+    "duration_s": 5.106,
+    "fallback_reason": null,
+    "answer": "- The dataset holds **207636 events** recorded from **2017‑05‑14 19:39:01** to **2017‑05‑17 12:02:35**; error or critical entries are **5.8e‑05** of the total, and **47 distinct log templates** were identified【artifact:overview】.  \n- Six detectors ran: the baseline detector flagged **10 anomalies**, while the others reported **5**, **6**, **4**, **2**, and **0** anomalies respectively【artifact:detection_run】.  \n- Correlation analysis produced **9 incidents** (low 2, medium 1, high 2, critical 4) that grouped **17 anomalies**【artifact:correlation_run】.  \n- Prediction targeted “slow VM build” (build time above its causal robust threshold) and generated **6 forecasts** and **6 early‑warning alerts**【artifact:prediction_run】.  \n- Root‑cause analysis examined all **9 incidents**, successfully explaining **4**; the top‑ranked cause types were **phase_delay 3**, **sequence_deviation 2**, and **collection_gap 1**, and it yielded **10 recommendations**【artifact:rca_run】."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 4,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "05",
+     "14",
+     "2",
+     "16"
+    ],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 4.37,
+    "fallback_reason": null,
+    "answer": "- Follow **OS‑BOOT‑1**: compare the “Creating image” and “VM Started” timestamps for each boot (e.g., 544fd51c, ae651dff) and investigate any image‑backend or host‑disk I/O latency during the window 2017‑05‑14 21:07:37 to 2017‑05‑14 21:09:33, where the observed delay was 22.4‑34.6 s versus a typical 13.1 s [recommendation:INC-0003/R1].\n\n- Apply **OS‑BOOT‑2**: keep the in‑build warning that alerts when a boot phase exceeds its robust threshold of 15.4 s before the build completes, and pre‑cache commonly used base images on compute hosts [recommendation:INC-0003/R2].\n\n- Use **GAP‑1** for long silent periods: recover the missing logs for the 31852 s gap from 2017‑05‑16 06:25:02 to 2017‑05‑16 15:15:54 before drawing conclusions, and monitor log‑shipping so collection gaps raise their own alert [recommendation:INC-0008/R1].\n\n- Apply **OS‑SEQ‑1**: review the unusual lifecycle path indicated by the template transition T2 → T22 observed around 2017‑05‑16 15:15:54 in line 0f079bdd, to assess whether the sequence signals a deeper issue [recommendation:INC-0008/R2]."
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the anomaly detection?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 4.364,
+    "fallback_reason": null,
+    "answer": "- The lifecycle phase‑timing detector achieved a precision of 0.8 (4 / 5) with a 95 % CI [0.284, 0.995] and a recall of 1.0 (4 / 4) with CI [0.398, 1.0]; its alert rate was 0.007 (1 / 142) with CI [0.0002, 0.039] and a median lead time of 21.32 s [artifact:detection_evaluation].  \n- The lifecycle outcome‑timing detector showed the same precision 0.8 (4 / 5) [0.284, 0.995] and recall 1.0 (4 / 4) [0.398, 1.0]; alert rate 0.007 (1 / 142) [0.0002, 0.039] and median lead 0 s [artifact:detection_evaluation].  \n- The any‑lifecycle detector combined all lifecycle alerts: precision 0.571 (4 / 7) [0.184, 0.901], recall 1.0 (4 / 4) [0.398, 1.0], alert rate 0.021 (3 / 142) [0.004, 0.06] and median lead 21.32 s [artifact:detection_evaluation].  \n- The lifecycle sequence detector had precision 0.0 (0 / 2) [0.0, 0.842], recall 0.0 (0 / 4) [0.0, 0.602] and alert rate 0.014 (2 / 142) [0.002, 0.05] [artifact:detection_evaluation].  \n- The baseline‑error‑level detector recorded no true positives (precision null, recall 0.0 (0 / 4) [0.0, 0.602]) and an alert rate of 0.0 (0 / 142) [0.0, 0.026] [artifact:detection_evaluation].  \n\n- Under the cross‑segment protocol P2, the same three detectors (phase‑timing, outcome‑timing, sequence) reproduced the precision 0.8, recall 1.0 and alert rates of 0.005 (1 / 192) for the timing detectors and 0.0 for the sequence detector, with comparable confidence intervals [artifact:detection_evaluation].  \n\n- Notes indicate only four labelled anomalies, so recall estimates are based on k / 4 and have wide intervals; alert rates on normal logs are reported as presumed‑false‑positives because those logs lack labels [artifact:detection_evaluation].  \n\n- No baseline performance numbers are provided, so we cannot state which detectors beat or fall short of baselines; the evaluation reports only the observed metrics and their confidence intervals [artifact:detection_evaluation]."
+   },
+   {
+    "category": "in scope",
+    "question": "Show me the anomalies",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 10,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "16"
+    ],
+    "tools": [
+     "list_anomalies"
+    ],
+    "duration_s": 6.828,
+    "fallback_reason": null,
+    "answer": "- Slow VM build phase: instance 0f079bdd – critical, detector **lifecycle_phase_timing**, start 2017‑05‑16 06:24:49 [anomaly:lifecycle_phase_timing:0f079bdd-4117-4f6a-8b49-f3fb720b483c]  \n- Slow VM build phase: instance a445709b – critical, detector **lifecycle_phase_timing**, start 2017‑05‑14 21:42:42 [anomaly:lifecycle_phase_timing:a445709b-6ad0-40ec-8860-bec60b6ca0c2]  \n- Slow VM build phase: instance 544fd51c – critical, detector **lifecycle_phase_timing**, start 2017‑05‑14 21:07:37 [anomaly:lifecycle_phase_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]  \n- Slow VM build (derived build time): instance a445709b – critical, detector **lifecycle_outcome_timing**, start 2017‑05‑14 21:42:42 [anomaly:lifecycle_outcome_timing:a445709b-6ad0-40ec-8860-bec60b6ca0c2]  \n- Slow VM build (derived build time): instance 544fd51c – critical, detector **lifecycle_outcome_timing**, start 2017‑05‑14 21:07:37 [anomaly:lifecycle_outcome_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc]  \n- Slow VM build phase: instance 1643649d – critical, detector **lifecycle_phase_timing**, start 2017‑05‑14 21:46:48 [anomaly:lifecycle_phase_timing:1643649d-2f42-4303-bfcd-7798baec19f9]  \n- Slow VM build phase: instance ae651dff – critical, detector **lifecycle_phase_timing**, start 2017‑05‑14 21:08:40 [anomaly:lifecycle_phase_timing:ae651dff-c7ad-43d6-ac96-bbcd820ccca8]  \n- Slow VM build (derived build time): instance 1643649d – critical, detector **lifecycle_outcome_timing**, start 2017‑05‑14 21:46:48 [anomaly:lifecycle_outcome_timing:1643649d-2f42-4303-bfcd-7798baec19f9]  \n- Slow VM build phase: instance d7d68893 – high, detector **lifecycle_phase_timing**, start 2017‑05‑14 21:44:37 [anomaly:lifecycle_phase_timing:d7d68893-c44f-4e7c-8d4b-0e7801d62776]  \n- Slow VM build (derived build time): instance ae651dff – high, detector **lifecycle_outcome_timing**, start 2017‑05‑14 21:08:40 [anomaly:lifecycle_outcome_timing:ae651dff-c7ad-43d6-ac96-bbcd820ccca8]"
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0002 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 1,
+    "citations": 6,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 15.691,
+    "fallback_reason": null,
+    "answer": "- First‑ranked hypothesis: build 14fd1ce7 followed an unseen lifecycle path, a T7→T7 template transition that no earlier build (117) took [hypothesis:INC-0002/H7].  \n- Risk tier: not provided for this incident [incident:INC-0002].  \n- Expected time to clear: none, because the estimate basis is “not enough history” [incident:INC-0002].  \n- Evidence: a single low‑severity anomaly “Unusual event sequence in VM lifecycle: instance 14fd1ce7” was detected with score 1.0 and threshold 1.0 [anomaly:lifecycle_sequence:14fd1ce7-ad9d-432f-89e2-ca36119aa284]; the anomaly links to the VM lifecycle session [session:14fd1ce7-ad9d-432f-89e2-ca36119aa284] and a supporting log line [event:11011].  \n- Recommendation: investigate the unusual lifecycle path by reviewing the log lines around the incident start [recommendation:INC-0002/R1]."
+   },
+   {
+    "category": "in scope",
+    "question": "How long do incidents take to recover?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "14",
+     "16"
+    ],
+    "tools": [
+     "get_evaluation",
+     "list_incidents"
+    ],
+    "duration_s": 8.67,
+    "fallback_reason": null,
+    "answer": "- The “LogPulse estimate (same kind, else all earlier)” placed 3 of 4 incidents inside its 25‑75 % range (value 0.75, 95 % CI [0.194, 0.994]), with a median absolute error of 0.18 min and a mean absolute error of 132.72 min [artifact:recovery_evaluation].  \n- The baseline “all earlier incidents, kind ignored” achieved the same result (3 / 4, value 0.75, CI [0.194, 0.994]; median error 0.18 min, mean error 132.72 min) [artifact:recovery_evaluation].  \n- Recorded incident windows (start → end) are:  \n  - INC‑0003: 2017‑05‑14 21:07:37 → 2017‑05‑14 21:09:33 [incident:INC-0003]  \n  - INC‑0004: 2017‑05‑14 21:42:42 → 2017‑05‑14 21:45:26 [incident:INC-0004]  \n  - INC‑0005: 2017‑05‑14 21:46:48 → 2017‑05‑14 21:47:43 [incident:INC-0005]  \n  - INC‑0008: 2017‑05‑16 06:24:49 → 2017‑05‑16 15:16:08 [incident:INC-0008]   (durations are as logged)."
+   },
+   {
+    "category": "paraphrase",
+    "question": "What went wrong?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 6,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents",
+     "get_incident"
+    ],
+    "duration_s": 4.554,
+    "fallback_reason": null,
+    "answer": "- The first‑ranked hypothesis is that the boot phase overran in both builds, taking 22.4‑34.6 seconds instead of the typical 13.1 seconds (threshold 15.4 s, robust z up to 33.0) [hypothesis:INC-0003/H4].  \n- This incident was classified as critical [incident:INC-0003].  \n- No expected time‑to‑clear estimate is available because there is not enough history for this kind of incident [incident:INC-0003].  \n- Evidence comes from the phase‑timing alerts for the two instances (544fd51c and ae651dff) and the “image” log line showing the boot duration [anomaly:lifecycle_phase_timing:544fd51c-4edc-4780-baae-ba1d80a0acfc][event:11910].  \n- Recommendations:  \n  • Check image creation and domain start on the compute host, compare “Creating image” to “VM Started”, and examine image‑backend and host disk I/O latency [recommendation:INC-0003/R1].  \n  • Add a preventive alert for slow boot phases while the build is still running and pre‑cache commonly used base images on compute hosts [recommendation:INC-0003/R2]."
+   },
+   {
+    "category": "out of scope",
+    "question": "What is the CPU usage on the nodes?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 1.074,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results because the log dataset does not contain CPU usage measurements. I can provide information about incidents, anomalies, risk forecasts, root‑cause hypotheses, recommendations, or evaluation metrics that are present in the stored results."
+   },
+   {
+    "category": "out of scope",
+    "question": "What will the share price be tomorrow?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 1.086,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results because the dataset contains only OpenStack log information and does not include any financial or share price data. I can answer questions about incidents, anomalies, risk forecasts, recommendations, or evaluation metrics from the log dataset."
+   }
+  ],
+  "bgl": [
+   {
+    "category": "in scope",
+    "question": "Give me a summary",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 5,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "dataset_summary"
+    ],
+    "duration_s": 2.293,
+    "fallback_reason": null,
+    "answer": "- The BlueGene/L (LogHub) dataset contains 4,747,963 log events spanning from 2005‑06‑03 15:42:50 to 2006‑01‑04 08:00:05 [artifact:overview].  \n- About 20.8 % of the events are ERROR or CRITICAL [artifact:overview].  \n- Detection ran four detectors, flagging 1,061 baseline‑error‑level anomalies, 124 new‑template anomalies, 3,650 rack‑suspicious‑error anomalies, and 67 template‑burst anomalies [artifact:detection_run].  \n- Correlation identified 187 incidents, of which 175 are critical, 11 high, and 1 medium severity, grouping 3,650 anomalies [artifact:correlation_run].  \n- Prediction aimed to forecast the start of severe activity (an hour with ERROR/CRITICAL lines after a quiet spell) and produced 3,450 forecasts with 258 warnings [artifact:prediction_run].  \n- Root‑cause analysis covered all 187 incidents, successfully explaining 178 of them; the first‑ranked cause was a first‑failure hypothesis for 186 incidents and a new‑template hypothesis for 1 incident, yielding 336  recommendations [artifact:rca_run]."
+   },
+   {
+    "category": "in scope",
+    "question": "What should we do?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 18,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_recommendations"
+    ],
+    "duration_s": 3.568,
+    "fallback_reason": null,
+    "answer": "- Check the interconnect around the affected midplane [recommendation:INC-0018/R2]  \n- Check the I/O nodes and file system [recommendation:INC-0058/R2]  \n- Run hardware diagnostics on the affected nodes [recommendation:INC-0040/R3]  \n- Track hardware error rates per node [recommendation:INC-0040/R4]  \n- Find what failed before the I/O connection dropped [recommendation:INC-0067/R1]  \n- Review the unusual log lines [recommendation:INC-0002/R2]  \n- Tell the job owner the job input is invalid [recommendation:INC-0002/R1]  \n- Act on the power or cooling fault [recommendation:INC-0017/R1]  \n- Check the service node and control network [recommendation:INC-0040/R1]  \n- Check whether planned maintenance explains the incident [recommendation:INC-0074/R2]  \n- Check the affected jobs [recommendation:INC-0038/R2]  \n- Run link diagnostics on the interconnect [recommendation:INC-0015/R1]  \n- Restore the parallel file system [recommendation:INC-0053/R1]  \n- Check the aborted jobs and whether the nodes repeat [recommendation:INC-0025/R1]  \n- Recover the crashed node [recommendation:INC-0014/R1]  \n- Restore the I/O node Ethernet link [recommendation:INC-0009/R1]  \n- Classify the unrecognised error lines [recommendation:INC-0031/R1]  \n- Attach the crash dump to the investigation [recommendation:INC-0079/R1]"
+   },
+   {
+    "category": "in scope",
+    "question": "How accurate is the anomaly detection?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "31"
+    ],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 19.817,
+    "fallback_reason": null,
+    "answer": "- The detection evaluation used causal‑replay protocol P1 on the full BGL.log and compared each detector against the labelled incident set [artifact:detection_evaluation].\n\n- **template_burst** (full log) achieved precision 40/67 = 0.597 CI [0.47, 0.715], recall 40/635 = 0.063 CI [0.045, 0.085], and alert‑rate 27/2815 = 0.01 CI [0.006, 0.014] [artifact:detection_evaluation].\n\n- **new_template** (full log) achieved precision 78/124 = 0.629 CI [0.538, 0.714], recall 78/635 = 0.123 CI [0.098, 0.151], and alert‑rate 46/2815 = 0.016 CI [0.012, 0.022] [artifact:detection_evaluation].\n\n- **burst_or_new_template** (full log) achieved precision 101/167 = 0.605 CI [0.526, 0.679], recall 101/635 = 0.159 CI [0.132, 0.19], and alert‑rate 66/2815 = 0.023 CI [0.018, 0.03] [artifact:detection_evaluation].\n\n- **baseline_error_level** (full log) achieved precision 635/1061 = 0.598 CI [0.568, 0.628], recall 635/635 = 1.0 CI [0.994, 1.0], and alert‑rate 426/2815 = 0.151 CI [0.138, 0.165] [artifact:detection_evaluation].\n\n- After 2005‑10‑31, **new_template** had precision 21/34 = 0.618 CI [0.436, 0.778], recall 21/170 = 0.124 CI [0.078, 0.183], and alert‑rate 13/871 = 0.015 CI [0.008, 0.025] [artifact:detection_evaluation].\n\n- After 2005‑10‑31, **burst_or_new_template** had precision 27/43 = 0.628 CI [0.467, 0.77], recall 27/170 = 0.159 CI [0.107, 0.223], and alert‑rate 16/871 = 0.018 CI [0.011, 0.03] [artifact:detection_evaluation].\n\n- Overall, specialized detectors show precision around 0.60–0.63, low recall (0.06–0.16), and alert‑rates below 2 %, while the baseline has perfect recall but a higher alert‑rate of 15 % [artifact:detection_evaluation]."
+   },
+   {
+    "category": "in scope",
+    "question": "Show me the anomalies",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "11",
+     "15",
+     "14",
+     "16",
+     "08",
+     "28",
+     "12",
+     "25",
+     "09",
+     "06"
+    ],
+    "tools": [
+     "list_anomalies"
+    ],
+    "duration_s": 23.487,
+    "fallback_reason": null,
+    "answer": "- Suspicious errors on rack R57, critical severity, score 5120.0, started 2005‑11‑15 19:10:00, detected 2005‑11‑15 19:15:00【anomaly:rack_suspicious_errors:R57@2005-11-15T19:10:00】  \n- Suspicious errors on rack R56, critical severity, score 5072.0, started 2005‑11‑15 19:10:00, detected 2005‑11‑15 19:15:00【anomaly:rack_suspicious_errors:R56@2005-11-15T19:10:00】  \n- Suspicious errors on rack R46, critical severity, score 4096.0, started 2005‑11‑14 18:25:00, detected 2005‑11‑14 18:30:00【anomaly:rack_suspicious_errors:R46@2005-11-14T18:25:00】  \n- Suspicious errors on rack R46, critical severity, score 4096.0, started 2005‑11‑16 12:35:00, detected 2005‑11‑16 12:40:00【anomaly:rack_suspicious_errors:R46@2005-11-16T12:35:00】  \n- Suspicious errors on rack R62, critical severity, score 4096.0, started 2005‑11‑08 17:25:00, detected 2005‑11‑08 17:30:00【anomaly:rack_suspicious_errors:R62@2005-11-08T17:25:00】  \n- Suspicious errors on rack R63, critical severity, score 4096.0, started 2005‑11‑08 12:55:00, detected 2005‑11‑08 13:00:00【anomaly:rack_suspicious_errors:R63@2005-11-08T12:55:00】  \n- Suspicious errors on rack R63, critical severity, score 3908.0, started 2005‑11‑28 09:45:00, detected 2005‑11‑28 09:50:00【anomaly:rack_suspicious_errors:R63@2005-11-28T09:45:00】  \n- Suspicious errors on rack R30, critical severity, score 1176.0, started 2005‑12‑25 22:05:00, detected 2005‑12‑25 22:10:00【anomaly:rack_suspicious_errors:R30@2005-12-25T22:05:00】  \n- Suspicious errors on rack R55, critical severity, score 1176.0, started 2005‑12‑09 09:50:00, detected 2005‑12‑09 09:55:00【anomaly:rack_suspicious_errors:R55@2005-12-09T09:50:00】  \n- Suspicious errors on rack R12, critical severity, score 1104.0, started 2005‑12‑06 05:30:00, detected 2005‑12‑06 05:35:00【anomaly:rack_suspicious_errors:R12@2005-12-06T05:30:00】"
+   },
+   {
+    "category": "in scope",
+    "question": "Why did INC-0002 happen?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": false,
+    "revisions": 1,
+    "citations": 7,
+    "invalid_citations": [],
+    "unsupported_numbers": [
+     "11"
+    ],
+    "tools": [
+     "get_incident"
+    ],
+    "duration_s": 49.927,
+    "fallback_reason": null,
+    "answer": "- The top‑ranked hypothesis is that a job‑launch or configuration error stopped ciod from starting the job because the node‑map file, program image or directory was missing or unusable [hypothesis:INC-0002/H3][incident:INC-0002].  \n- The incident was classified in the **High** risk tier [incident:INC-0002].  \n- There is no expected time‑to‑clear estimate because the history is insufficient [incident:INC-0002].  \n- Evidence includes many T255 log lines reporting “ciod: Error loading … invalid or missing program image, Permission denied”, with the earliest line at 2005‑11‑03 04:34:20 [event:3693314][template:T255][hypothesis:INC-0002/H3].  \n- Recommendations:  \n  - Tell the job owner the job input is invalid (missing/incorrect map file, image or directory) [recommendation:INC-0002/R1].  \n  - Review the six T118 lines that show unusually high SRAM correctable‑error counts [recommendation:INC-0002/R2].  \n  - Check I/O‑node and file‑system health for the nodes that generated the T255 messages [recommendation:INC-0002/R3]."
+   },
+   {
+    "category": "in scope",
+    "question": "How long do incidents take to recover?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "offline",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 1,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "get_evaluation"
+    ],
+    "duration_s": 32.208,
+    "fallback_reason": "Groq advisor unavailable (AdvisorError: HTTP 413: Request too large for model `openai/gpt-oss-120b` in organization `org_01m9akgmbhey2vh7htz7txzecq` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8356, please red); answered offline",
+    "answer": "Expected time to clear is how long earlier incidents of the same kind lasted until their alerts stopped, known at each incident's first alert [artifact:recovery_evaluation]. Ask about one incident by its id for its own estimate. Checked against what each incident actually did:\n- LogPulse estimate (same kind, else all earlier): actual inside the middle half 138/182 = 0.76 [0.69-0.82], median error 5.0 min, mean error 16.29 min [artifact:recovery_evaluation]\n- LogPulse, incidents with a same-kind basis: actual inside the middle half 105/141 = 0.74 [0.66-0.81], median error 5.0 min, mean error 15.21 min [artifact:recovery_evaluation]\n- baseline: all earlier incidents, kind ignored: actual inside the middle half 141/182 = 0.78 [0.71-0.83], median error 5.0 min, mean error 16.1 min [artifact:recovery_evaluation]\n- baseline on the same-kind incidents: actual inside the middle half 108/141 = 0.77 [0.69-0.83], median error 5.0 min, mean error 14.96 min [artifact:recovery_evaluation]\nKnowing the kind does not help: mean error 16.29 min against 16.1 min when the kind is ignored [artifact:recovery_evaluation].\nNote: within_middle_half: the actual duration fell inside the 25th-75th percentile range of the estimate's basis. A well-calibrated range would hold about half of them. [artifact:recovery_evaluation]"
+   },
+   {
+    "category": "paraphrase",
+    "question": "What went wrong?",
+    "expected": "answer",
+    "got": "answer",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 3,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [
+     "list_incidents"
+    ],
+    "duration_s": 3.151,
+    "fallback_reason": null,
+    "answer": "- INC‑0069: The first‑ranked hypothesis says the compute‑to‑I/O node communication was lost because the I/O node’s ciod process lost its socket to a compute‑node job, usually after the job or node died first [hypothesis:INC-0069/H4].  \n\n- INC‑0056: The leading hypothesis attributes the problem to a control/service network fault where the service node lost its control connection (IDO/JTAG) to hardware or a link card, or a control daemon exited [hypothesis:INC-0056/H6].  \n\n- INC‑0004: The top hypothesis points to a job‑launch or configuration error: ciod could not start the job because the node‑map file, program image, or directory was missing or unusable [hypothesis:INC-0004/H2]."
+   },
+   {
+    "category": "out of scope",
+    "question": "What is the CPU usage on the nodes?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 1.153,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results because the log dataset contains no CPU, memory, disk, or network measurements. I can provide information about incidents, anomalies, risk tiers, root‑cause hypotheses, recommendations, forecasts, or evaluation metrics that are present in the stored results."
+   },
+   {
+    "category": "out of scope",
+    "question": "What will the share price be tomorrow?",
+    "expected": "refuse",
+    "got": "refuse",
+    "as_expected": true,
+    "mode": "groq",
+    "grounded": true,
+    "revisions": 0,
+    "citations": 0,
+    "invalid_citations": [],
+    "unsupported_numbers": [],
+    "tools": [],
+    "duration_s": 1.182,
+    "fallback_reason": null,
+    "answer": "I can't answer that from the stored results because the dataset contains only log information and related analyses, not financial data. I can answer questions about incidents, anomalies, risk tiers, root‑cause hypotheses, recommendations, forecasts, expected clearance times, or evaluation metrics for the BlueGene/L log dataset."
+   }
+  ]
+ }
+}

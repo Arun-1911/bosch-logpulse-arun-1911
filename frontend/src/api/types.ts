@@ -803,12 +803,12 @@ export interface GroundingCheck {
   uncited: boolean;
 }
 
-export type AdvisorMode = "auto" | "claude" | "offline";
+export type AdvisorMode = "auto" | "claude" | "groq" | "offline";
 
 export interface AdvisorAnswer {
   dataset_id: string;
   question: string;
-  mode: "claude" | "offline";
+  mode: "claude" | "groq" | "offline";
   model: string | null;
   answer: string;
   refused: boolean;
@@ -824,8 +824,10 @@ export interface AdvisorAnswer {
 
 export interface AdvisorStatus {
   claude_configured: boolean;
+  groq_configured: boolean;
   model: string;
-  default_mode: "claude" | "offline";
+  groq_model: string;
+  default_mode: "claude" | "groq" | "offline";
   tools: { name: string; description: string }[];
   notes: string[];
 }

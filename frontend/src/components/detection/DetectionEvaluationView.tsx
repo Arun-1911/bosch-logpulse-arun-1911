@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notes } from "../Notes";
 import { api, ApiError } from "../../api/client";
 import type { DetectorScore, DetectorSummary, FalsePositive } from "../../api/types";
 import { fmtDetector, fmtDuration, fmtRate, fmtTs } from "../../lib/format";
@@ -39,10 +40,10 @@ export function DetectionEvaluationView({
   );
   return (
     <div className="space-y-4" data-testid="detection-evaluation">
-      <ul className="space-y-0.5 text-xs text-slate-600">
+      <ul className="space-y-0.5 text-xs text-neutral-600">
         {Object.entries(ev.protocols).map(([p, text]) => (
           <li key={p}>
-            <span className="font-semibold text-slate-800">{p}</span>: {text}
+            <span className="font-semibold text-neutral-800">{p}</span>: {text}
           </li>
         ))}
         {ev.warmup_end && (
@@ -56,12 +57,12 @@ export function DetectionEvaluationView({
           className="w-full text-left text-xs"
           data-testid="detector-scores"
         >
-          <caption className="mb-1 text-left text-slate-500">
+          <caption className="mb-1 text-left text-neutral-500">
             Rates with 95% Clopper–Pearson intervals. Segments without labels
             show only an alert rate; those alerts are
             unverified, not false positives.
           </caption>
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Protocol</th>
               <th className="py-1 pr-2 font-medium">Segment</th>
@@ -86,13 +87,13 @@ export function DetectionEvaluationView({
             {ev.scores.map((s) => (
               <tr
                 key={`${s.protocol}:${s.segment}:${s.detector}`}
-                className={`border-t border-slate-100 tabular-nums ${baseline.has(s.detector) ? "text-slate-500" : ""}`}
+                className={`border-t border-neutral-100 tabular-nums ${baseline.has(s.detector) ? "text-neutral-500" : ""}`}
               >
                 <td className="py-1 pr-2">{s.protocol}</td>
                 <td className="py-1 pr-2">
                   {s.segment}
                   {!s.labelled && (
-                    <span className="block text-[11px] text-slate-400">
+                    <span className="block text-[11px] text-neutral-400">
                       no labels
                     </span>
                   )}
@@ -100,7 +101,7 @@ export function DetectionEvaluationView({
                 <td className="py-1 pr-2 whitespace-nowrap">
                   {fmtDetector(s.detector)}
                   {baseline.has(s.detector) && (
-                    <span className="ml-1 rounded bg-slate-100 px-1 text-[10px]">
+                    <span className="ml-1 rounded bg-neutral-100 px-1 text-[10px]">
                       baseline
                     </span>
                   )}
@@ -144,14 +145,14 @@ export function DetectionEvaluationView({
       </div>
       {ev.labelled_units.length > 0 && (
         <div className="overflow-x-auto">
-          <h3 className="text-sm font-medium text-slate-800">
+          <h3 className="text-sm font-medium text-neutral-800">
             Labelled units ({ev.labelled_units.length})
           </h3>
           <table
             className="w-full text-left text-xs"
             data-testid="labelled-units"
           >
-            <thead className="text-slate-500">
+            <thead className="text-neutral-500">
               <tr>
                 <th className="py-1 pr-2 font-medium">Unit</th>
                 <th className="py-1 pr-2 font-medium">Segment</th>
@@ -163,7 +164,7 @@ export function DetectionEvaluationView({
               {ev.labelled_units.map((u) => (
                 <tr
                   key={u.unit_id}
-                  className="border-t border-slate-100 align-top tabular-nums"
+                  className="border-t border-neutral-100 align-top tabular-nums"
                 >
                   <td className="py-1 pr-2 font-mono text-[11px]">
                     {u.unit_id}
@@ -200,10 +201,10 @@ export function DetectionEvaluationView({
       {ev.false_positives.length > 0 && <FalsePositives items={ev.false_positives} />}
       {ev.unlabelled_findings.length > 0 && (
         <div className="overflow-x-auto">
-          <h3 className="text-sm font-medium text-slate-800">
+          <h3 className="text-sm font-medium text-neutral-800">
             ERROR / CRITICAL lines in unlabelled segments
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-neutral-500">
             Reported for transparency; the labels say nothing about them.
           </p>
           <table className="w-full text-left text-xs">
@@ -211,7 +212,7 @@ export function DetectionEvaluationView({
               {ev.unlabelled_findings.map((f) => (
                 <tr
                   key={`${f.segment}:${f.template_id}:${f.level}`}
-                  className="border-t border-slate-100 align-top tabular-nums"
+                  className="border-t border-neutral-100 align-top tabular-nums"
                 >
                   <td className="py-1 pr-2 whitespace-nowrap">{f.segment}</td>
                   <td className="py-1 pr-2">{f.level}</td>
@@ -225,12 +226,12 @@ export function DetectionEvaluationView({
           </table>
         </div>
       )}
-      <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <Notes>
         {ev.notes.map((n) => (
           <li key={n}>• {n}</li>
         ))}
-      </ul>
-      <p className="text-[11px] text-slate-400">
+      </Notes>
+      <p className="text-[11px] text-neutral-400">
         Detection config {ev.detection_config_hash} · templates{" "}
         {ev.template_config_hash} · evaluated {fmtTs(ev.generated_at)}
       </p>
@@ -246,18 +247,18 @@ function FalsePositives({ items }: { items: FalsePositive[] }) {
   for (const f of items) byDetector.set(f.detector, (byDetector.get(f.detector) ?? 0) + 1);
   return (
     <details className="text-xs" data-testid="false-positives">
-      <summary className="cursor-pointer text-sm font-medium text-slate-800">
+      <summary className="cursor-pointer text-sm font-medium text-neutral-800">
         False positives against the labels ({items.length}:{" "}
         {[...byDetector].map(([d, n]) => `${fmtDetector(d)} ${n}`).join(", ")})
       </summary>
       {windows.length > 0 && (
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-neutral-600">
           {adjacent} of {windows.length} are in the hour right before or after a labelled alert hour.
         </p>
       )}
       <div className="mt-2 max-h-80 overflow-auto">
         <table className="w-full text-left">
-          <thead className="text-slate-500">
+          <thead className="text-neutral-500">
             <tr>
               <th className="py-1 pr-2 font-medium">Detector</th>
               <th className="py-1 pr-2 font-medium">Unit</th>
@@ -266,7 +267,7 @@ function FalsePositives({ items }: { items: FalsePositive[] }) {
           </thead>
           <tbody>
             {items.map((f) => (
-              <tr key={`${f.detector}-${f.unit_id}`} className="border-t border-slate-100 align-top">
+              <tr key={`${f.detector}-${f.unit_id}`} className="border-t border-neutral-100 align-top">
                 <td className="py-1 pr-2 whitespace-nowrap">{fmtDetector(f.detector)}</td>
                 <td className="py-1 pr-2 font-mono text-[11px] whitespace-nowrap">
                   {f.unit_id.length > 19 ? f.unit_id.slice(0, 8) : f.unit_id.replace("T", " ")}

@@ -17,15 +17,37 @@ export function fmtDuration(seconds: number | null | undefined): string {
   return `${(seconds / 86400).toFixed(1)} d`;
 }
 
-/** Severity colours: status palette for problem levels, neutral blue for INFO, gray otherwise. */
+/**
+ * Level colours on the red/white theme: a red ramp for problem levels (darkest = most severe), amber for
+ * warnings, greys for the rest. Every chart that uses them also names the level in text.
+ */
 export const LEVEL_COLORS: Record<string, string> = {
-  CRITICAL: "#dc3c3d",
-  ERROR: "#f18a59",
-  WARNING: "#fbb315",
-  INFO: "#257de0",
-  DEBUG: "#94a3b8",
-  UNKNOWN: "#94a3b8",
-  NONE: "#cbd5e1",
+  CRITICAL: "#8f0010",
+  ERROR: "#e20015",
+  WARNING: "#e8a10c",
+  INFO: "#52525b",
+  DEBUG: "#a1a1aa",
+  UNKNOWN: "#a1a1aa",
+  NONE: "#d4d4d8",
+};
+
+/** Chart chrome shared by every ECharts view. */
+export const CHART = {
+  ink: "#0c0c0d",
+  text: "#3f3f46",
+  muted: "#a1a1aa",
+  axis: "#e4e4e7",
+  grid: "#f4f4f5",
+  brand: "#e20015",
+  font: 'Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
+};
+
+export const chartTooltip = {
+  backgroundColor: "#0c0c0d",
+  borderWidth: 0,
+  padding: [8, 12],
+  textStyle: { color: "#f4f4f5", fontSize: 12, fontFamily: CHART.font },
+  extraCssText: "border-radius:10px;box-shadow:0 12px 32px -8px rgba(0,0,0,.35);",
 };
 
 export const LEVEL_ORDER = ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "UNKNOWN", "NONE"];
@@ -40,7 +62,7 @@ export const SEVERITY_STYLES: Record<string, string> = {
   critical: "bg-red-50 text-red-800 ring-red-200",
   high: "bg-orange-50 text-orange-800 ring-orange-200",
   medium: "bg-amber-50 text-amber-800 ring-amber-200",
-  low: "bg-slate-50 text-slate-700 ring-slate-200",
+  low: "bg-neutral-50 text-neutral-700 ring-neutral-200",
 };
 
 /** "k/n = 0.80 [0.28–0.99]" for a rate with its 95% interval. */

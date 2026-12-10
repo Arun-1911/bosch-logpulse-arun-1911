@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError, api } from "../api/client";
 import type { DatasetInfo } from "../api/types";
+import { CountUp } from "../components/CountUp";
+import { SpotlightCard } from "../components/SpotlightCard";
 import { EmptyState, ErrorState, Loading } from "../components/StateViews";
 
 const fmt = new Intl.NumberFormat("en-US");
@@ -13,24 +15,23 @@ export function OverviewPage() {
   const ingested = datasets.data?.filter((d) => d.ingested) ?? [];
 
   return (
-    <section className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold text-slate-900">System overview</h1>
-        <p className="text-sm text-slate-500">
-          Backend status and, for each dataset, what every pipeline stage stored. Datasets are analysed
-          separately and never pooled.
-        </p>
+    <section className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Predictive incident intelligence</p>
+          <h1 className="page-title mt-2">System overview</h1>
+        </div>
+        {health.data && (
+          <dl className="flex flex-wrap items-center gap-2">
+            <Stat label="API" value={health.data.status} tone={health.data.status === "ok" ? "good" : "warn"} />
+            <Stat label="Database" value={health.data.database} tone={health.data.database === "ready" ? "good" : "warn"} />
+            <Stat label="Version" value={health.data.version} />
+          </dl>
+        )}
       </header>
+      {health.data?.detail && <p className="text-sm text-amber-700">{health.data.detail}</p>}
       {health.isPending && <Loading label="Checking backend…" />}
       {health.isError && <ErrorState error={health.error} onRetry={() => health.refetch()} />}
-      {health.data && (
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <Stat label="API status" value={health.data.status} tone={health.data.status === "ok" ? "good" : "warn"} />
-          <Stat label="Database" value={health.data.database} tone={health.data.database === "ready" ? "good" : "warn"} />
-          <Stat label="API version" value={health.data.version} />
-          {health.data.detail && <p className="text-sm text-amber-700 sm:col-span-3">{health.data.detail}</p>}
-        </dl>
-      )}
       {datasets.isPending && <Loading label="Loading datasets…" />}
       {datasets.isError && <ErrorState error={datasets.error} onRetry={() => datasets.refetch()} />}
       {datasets.data && ingested.length === 0 && (
@@ -39,9 +40,9 @@ export function OverviewPage() {
         </EmptyState>
       )}
       {ingested.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {ingested.map((d) => (
-            <DatasetCard key={d.dataset_id} dataset={d} />
+        <div className="grid gap-5 lg:grid-cols-2">
+          {ingested.map((d, i) => (
+            <DatasetCard key={d.dataset_id} dataset={d} index={i} />
           ))}
         </div>
       )}
@@ -54,7 +55,7 @@ function useStage<T>(key: string, ds: string, fn: (ds: string, signal?: AbortSig
   return useQuery({ queryKey: [key, ds], queryFn: ({ signal }) => fn(ds, signal), retry: false });
 }
 
-function DatasetCard({ dataset }: { dataset: DatasetInfo }) {
+function DatasetCard({ dataset, index }: { dataset: DatasetInfo; index: number }) {
   const ds = dataset.dataset_id;
   const overview = useStage("overview", ds, api.overview);
   const detection = useStage("detection-run", ds, api.detectionRun);
@@ -67,16 +68,35 @@ function DatasetCard({ dataset }: { dataset: DatasetInfo }) {
     .reduce((n, d) => n + d.anomalies, 0);
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm" data-testid={`overview-${ds}`}>
-      <h2 className="font-semibold text-slate-900">{dataset.name}</h2>
-      <p className="text-xs text-slate-500">{dataset.domain}</p>
-      <ul className="mt-4 divide-y divide-slate-100 text-sm">
+    <SpotlightCard
+      className="animate-rise p-6"
+      style={{ animationDelay: `${index * 80}ms` }}
+      data-testid={`overview-${ds}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold tracking-[-0.01em]">{dataset.name}</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">{dataset.domain}</p>
+        </div>
+        <Link
+          to={`/advisor${q}`}
+          className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
+        >
+          Ask the advisor →
+        </Link>
+      </div>
+      <dl className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+        <Kpi label="Events" value={overview.data?.events} />
+        <Kpi label="Anomalies" value={detection.data ? anomalies : undefined} />
+        <Kpi label="Incidents" value={correlation.data?.incidents} accent />
+      </dl>
+      <ul className="mt-6 ml-1 text-sm">
         <Row title="Events" to={`/explore${q}`} query={overview} command={`logpulse analyse ${ds}`}>
           {(o) => (
             <>
               {fmt.format(o.events)} events, {fmt.format(o.template_count)} templates
               {o.first_ts && o.last_ts && (
-                <span className="text-slate-500">
+                <span className="text-neutral-500">
                   {" "}
                   · {o.first_ts.slice(0, 10)} to {o.last_ts.slice(0, 10)}
                 </span>
@@ -110,10 +130,7 @@ function DatasetCard({ dataset }: { dataset: DatasetInfo }) {
           )}
         </Row>
       </ul>
-      <Link to={`/advisor${q}`} className="mt-4 inline-block text-sm text-sky-700 hover:underline">
-        Ask the advisor about {dataset.name} →
-      </Link>
-    </article>
+    </SpotlightCard>
   );
 }
 
@@ -132,14 +149,18 @@ function Row<T>({
 }) {
   const notRun = query.error instanceof ApiError && query.error.status === 404;
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
-      <Link to={to} className="w-28 shrink-0 font-medium text-sky-700 hover:underline">
+    <li className="relative flex flex-wrap items-baseline gap-x-4 gap-y-1 border-l border-line py-2 pl-5">
+      <span
+        aria-hidden
+        className={`absolute top-[15px] -left-[4.5px] size-2 rounded-full ring-4 ring-white ${query.data !== undefined ? "bg-brand-600" : "bg-neutral-300"}`}
+      />
+      <Link to={to} className="w-28 shrink-0 font-medium text-ink transition-colors hover:text-brand-700">
         {title}
       </Link>
-      <span className="min-w-0 flex-1 text-slate-700">
-        {query.isPending && <span className="text-slate-400">loading…</span>}
+      <span className="min-w-0 flex-1 text-neutral-600">
+        {query.isPending && <span className="text-neutral-400">loading…</span>}
         {notRun && (
-          <span className="text-slate-500">
+          <span className="text-neutral-500">
             not run yet: <code>{command}</code>
           </span>
         )}
@@ -158,11 +179,23 @@ function Row<T>({
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "good" | "warn" }) {
-  const color = tone === "good" ? "text-emerald-700" : tone === "warn" ? "text-amber-700" : "text-slate-900";
+  const dot = tone === "good" ? "bg-emerald-500" : tone === "warn" ? "bg-amber-500" : "bg-neutral-300";
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className={`mt-1 text-lg font-semibold ${color}`}>{value}</dd>
+    <div className="flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pr-3.5 pl-3 text-xs">
+      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+      <dt className="text-neutral-500">{label}</dt>
+      <dd className="font-medium text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function Kpi({ label, value, accent }: { label: string; value: number | undefined; accent?: boolean }) {
+  return (
+    <div className="bg-white px-4 py-3.5">
+      <dt className="eyebrow">{label}</dt>
+      <dd className={`mt-1.5 font-display text-2xl font-semibold tracking-[-0.02em] ${accent ? "text-brand-600" : "text-ink"}`}>
+        {value === undefined ? <span className="text-neutral-300">—</span> : <CountUp value={value} />}
+      </dd>
     </div>
   );
 }

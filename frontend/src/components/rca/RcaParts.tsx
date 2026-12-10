@@ -20,10 +20,10 @@ export const KIND_LABEL: Record<HypothesisKind, string> = {
 
 /** Support is graded evidence strength, shown with its word (never colour alone). */
 const SUPPORT_STYLE: Record<Support, string> = {
-  strong: "bg-slate-800 text-white ring-slate-800",
-  moderate: "bg-slate-200 text-slate-800 ring-slate-300",
-  weak: "bg-white text-slate-600 ring-slate-300",
-  not_supported: "bg-white text-slate-400 ring-slate-200",
+  strong: "bg-neutral-800 text-white ring-neutral-800",
+  moderate: "bg-neutral-200 text-neutral-800 ring-neutral-300",
+  weak: "bg-white text-neutral-600 ring-neutral-300",
+  not_supported: "bg-white text-neutral-400 ring-neutral-200",
 };
 
 const PRIORITY_STYLE: Record<Priority, string> = {
@@ -61,14 +61,14 @@ export function fmtP(p: number | null): string {
 
 function EvidenceList({ items }: { items: EvidenceRef[] }) {
   return (
-    <details className="mt-1 text-[11px] text-slate-600">
-      <summary className="cursor-pointer text-sky-700">
+    <details className="mt-1 text-[11px] text-neutral-600">
+      <summary className="cursor-pointer font-medium text-ink hover:text-brand-700">
         Evidence ({items.length})
       </summary>
       <ul className="mt-1 space-y-0.5">
         {items.map((e, i) => (
           <li key={`${e.kind}-${e.ref}-${i}`} className="break-all">
-            <span className="text-slate-400">
+            <span className="text-neutral-400">
               {e.kind === "event" ? `line #${e.ref}` : `${e.kind} ${e.ref}`}
             </span>{" "}
             {e.note}
@@ -82,30 +82,30 @@ function EvidenceList({ items }: { items: EvidenceRef[] }) {
 export function HypothesisItem({ h }: { h: Hypothesis }) {
   return (
     <li
-      className="rounded border border-slate-200 p-2 text-xs"
+      className="rounded border border-neutral-200 p-2 text-xs"
       data-testid="hypothesis"
     >
       <div className="flex flex-wrap items-center gap-2">
         {h.rank !== null && (
-          <span className="font-semibold tabular-nums text-slate-900">
+          <span className="font-semibold tabular-nums text-ink">
             #{h.rank}
           </span>
         )}
-        <span className="font-medium text-slate-700">{KIND_LABEL[h.kind]}</span>
+        <span className="font-medium text-neutral-700">{KIND_LABEL[h.kind]}</span>
         <SupportBadge support={h.support} />
         {h.earliest && (
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-neutral-500">
             earliest unusual signal
           </span>
         )}
       </div>
-      <p className="mt-1 text-slate-800">{h.statement}</p>
+      <p className="mt-1 text-neutral-800">{h.statement}</p>
       {h.detail && h.detail !== h.statement && (
-        <p className="mt-0.5 break-all text-[11px] text-slate-500">
+        <p className="mt-0.5 break-all text-[11px] text-neutral-500">
           {h.detail}
         </p>
       )}
-      <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+      <p className="mt-0.5 text-[11px] text-neutral-500 tabular-nums">
         {[
           h.p_value !== null ? fmtP(h.p_value) : null,
           h.weight !== null
@@ -136,23 +136,23 @@ export function RecommendationItem({
   const rank = rankOf?.(r.hypothesis_id) ?? null;
   return (
     <li
-      className="rounded border border-slate-200 p-2 text-xs"
+      className="rounded border border-neutral-200 p-2 text-xs"
       data-testid="recommendation"
     >
       <div className="flex flex-wrap items-center gap-2">
         <PriorityBadge priority={r.priority} />
-        <span className="text-[11px] capitalize text-slate-500">{r.kind}</span>
-        <span className="font-medium text-slate-900">{r.title}</span>
+        <span className="text-[11px] capitalize text-neutral-500">{r.kind}</span>
+        <span className="font-medium text-ink">{r.title}</span>
       </div>
-      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-neutral-700">
         {r.actions.map((a) => (
           <li key={a}>{a}</li>
         ))}
       </ul>
-      <p className="mt-1 text-[11px] text-slate-500">
+      <p className="mt-1 text-[11px] text-neutral-500">
         {r.rationale}{" "}
         {rank !== null ? `Acts on hypothesis #${rank}.` : r.matched_on}{" "}
-        <span className="text-slate-400">Rule {r.playbook_id}.</span>
+        <span className="text-neutral-400">Rule {r.playbook_id}.</span>
       </p>
       <EvidenceList items={r.triggered_by} />
     </li>

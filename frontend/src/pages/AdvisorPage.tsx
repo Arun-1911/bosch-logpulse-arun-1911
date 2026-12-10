@@ -22,11 +22,8 @@ export function AdvisorPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">AI advisor</h1>
-          <p className="text-sm text-slate-500">
-            Questions answered only from LogPulse's stored results. Every answer
-            cites the items it used and is checked before it is shown.
-          </p>
+          <h1 className="page-title">AI advisor</h1>
+          <p className="page-lede">Answers from stored results only, cited and checked.</p>
         </div>
         <DatasetTabs ingested={ingested} current={current} onSelect={select} />
       </header>
@@ -65,10 +62,12 @@ function Conversation({ datasetId }: { datasetId: string }) {
   return (
     <div className="space-y-4" data-testid={`advisor-${datasetId}`}>
       {status.data && (
-        <p className="text-xs text-slate-500" data-testid="advisor-status">
-          {status.data.claude_configured
-            ? `Claude advisor available (${status.data.model}); questions use it unless you pick offline.`
-            : "Claude API not configured: answers come from the deterministic offline advisor, which handles a fixed set of question types."}{" "}
+        <p className="text-xs text-neutral-500" data-testid="advisor-status">
+          {status.data.default_mode === "claude"
+            ? `Claude advisor available (${status.data.model}); questions use it unless you pick another mode.`
+            : status.data.default_mode === "groq"
+              ? `Groq advisor available (${status.data.groq_model}); questions use it unless you pick another mode.`
+              : "No model API configured: answers come from the deterministic offline advisor, which handles a fixed set of question types."}{" "}
           Each question is answered on its own, for this dataset only.
         </p>
       )}
@@ -80,7 +79,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
         <ErrorState error={ask.error} onRetry={() => submit(question)} />
       )}
       <form
-        className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
+        className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-[0_8px_30px_-16px_rgba(12,12,13,0.15)] transition-shadow focus-within:border-neutral-300 focus-within:shadow-[0_12px_40px_-12px_rgba(12,12,13,0.18)]"
         onSubmit={(e) => {
           e.preventDefault();
           submit(question);
@@ -102,7 +101,7 @@ function Conversation({ datasetId }: { datasetId: string }) {
             }
           }}
           placeholder="Ask about incidents, root causes, risk or accuracy, e.g. Why did INC-0003 happen?"
-          className="w-full resize-y rounded border border-slate-300 p-2 text-sm focus:border-sky-500 focus:outline-none"
+          className="w-full resize-y border-0 bg-transparent p-1 text-[15px] placeholder:text-neutral-400 focus:outline-none"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1">
@@ -112,30 +111,31 @@ function Conversation({ datasetId }: { datasetId: string }) {
                 type="button"
                 onClick={() => submit(s)}
                 disabled={ask.isPending}
-                className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                className="rounded-full border border-line px-3 py-1 text-xs text-neutral-600 transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
               >
                 {s}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-xs text-slate-500" htmlFor="advisor-mode">
+            <label className="text-xs text-neutral-500" htmlFor="advisor-mode">
               Mode
             </label>
             <select
               id="advisor-mode"
               value={mode}
               onChange={(e) => setMode(e.target.value as AdvisorMode)}
-              className="rounded border border-slate-300 px-1 py-0.5 text-xs"
+              className="rounded-full border border-line px-2 py-1 text-xs"
             >
               <option value="auto">Auto</option>
               <option value="offline">Offline</option>
               <option value="claude">Claude</option>
+              <option value="groq">Groq</option>
             </select>
             <button
               type="submit"
               disabled={ask.isPending || question.trim().length < 3}
-              className="rounded bg-sky-600 px-3 py-1 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+              className="rounded-full bg-brand-600 px-5 py-1.5 text-sm font-medium text-white shadow-[0_6px_16px_-6px_rgba(226,0,21,0.6)] transition-colors hover:bg-brand-700 disabled:opacity-50 disabled:shadow-none"
             >
               Ask
             </button>
