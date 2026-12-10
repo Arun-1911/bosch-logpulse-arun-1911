@@ -4,6 +4,7 @@ transport (the real SDK serialises requests and parses responses), refusals and 
 import json
 
 import anthropic
+import httpx
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -42,7 +43,7 @@ QUESTIONS = [
 
 @pytest.fixture(autouse=True)
 def no_credentials(monkeypatch, tmp_path):
-    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GROQ_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "no-profile"))
 
@@ -255,7 +256,7 @@ def test_api_failure_falls_back_to_offline(stored):
 
 def test_without_credentials_auto_mode_answers_offline_and_says_why(stored):
     a = _ask(stored[0], "Give me a summary")
-    assert a.mode == "offline" and "No Claude API credentials" in a.fallback_reason
+    assert a.mode == "offline" and "No Claude or Groq credentials" in a.fallback_reason
 
 
 def test_api_ask_and_status(stored):
@@ -292,3 +293,178 @@ def test_cli_ask(stored, monkeypatch):
         assert CliRunner().invoke(cli, ["ask", "openstack", "x", "--mode", "nope"]).exit_code == 2
     finally:
         get_settings.cache_clear()
+
+
+# --- Groq (OpenAI-compatible chat completions) over a mocked transport ---
+
+
+def _choice(message, finish):
+    return {
+        "id": "c1",
+        "model": "openai/gpt-oss-120b",
+        "choices": [{"message": message, "finish_reason": finish}],
+    }
+
+
+def _fn_call(cid, name, args):
+    raw = args if isinstance(args, str) else json.dumps(args)
+    return {"id": cid, "type": "function", "function": {"name": name, "arguments": raw}}
+
+
+class FakeGroq:
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.requests: list[dict] = []
+        self.headers: list[dict] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(json.loads(request.content))
+        self.headers.append(dict(request.headers))
+        status, body, *headers = self.responses.pop(0)
+        return httpx.Response(status, json=body, headers=headers[0] if headers else None)
+
+    def http(self) -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(self.handler))
+
+
+def _with_groq_key(settings):
+    from pydantic import SecretStr
+
+    return settings.model_copy(update={"groq_api_key": SecretStr("test-groq-key")})
+
+
+def test_groq_loop_runs_tools_and_answers_with_checked_citations(stored):
+    settings, top = stored
+    api = FakeGroq(
+        (
+            200,
+            _choice(
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "reasoning": "thinking...",
+                    "tool_calls": [_fn_call("call_1", "get_incident", {"incident_id": top})],
+                },
+                "tool_calls",
+            ),
+        ),
+        (
+            200,
+            _choice({"role": "assistant", "content": f"{top} is a slow VM build [incident:{top}]."}, "stop"),
+        ),
+    )
+    a = _ask(_with_groq_key(settings), f"Why did {top} happen?", mode="auto", http=api.http())
+    assert a.mode == "groq" and a.model == "openai/gpt-oss-120b" and a.fallback_reason is None
+    assert a.grounding.passed and [c.id for c in a.citations] == [f"incident:{top}"]
+    assert a.trace == ["groq", "tools", "groq", "check"]
+    first, second = api.requests
+    assert api.headers[0]["authorization"] == "Bearer test-groq-key"
+    assert first["model"] == "openai/gpt-oss-120b" and first["messages"][0]["role"] == "system"
+    assert "OpenStack" in first["messages"][0]["content"] and len(first["tools"]) == 8
+    assert all(
+        t["type"] == "function" and t["function"]["parameters"]["type"] == "object" for t in first["tools"]
+    )
+    echoed, result = second["messages"][-2:]
+    assert "reasoning" not in echoed and echoed["tool_calls"][0]["id"] == "call_1"
+    assert result["role"] == "tool" and result["tool_call_id"] == "call_1"
+    assert json.loads(result["content"])["incident"]["cite"] == f"incident:{top}"
+
+
+def test_groq_failed_answer_is_repaired_and_bad_arguments_go_back_as_errors(stored):
+    settings, top = stored
+    api = FakeGroq(
+        (
+            200,
+            _choice(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [_fn_call("c1", "get_incident", "{not json")],
+                },
+                "tool_calls",
+            ),
+        ),
+        (200, _choice({"role": "assistant", "content": "42 builds failed [incident:INC-0999]."}, "stop")),
+        (
+            200,
+            _choice(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        _fn_call(
+                            "c2", "list_incidents", {"severity": None, "explained_only": False, "limit": 3}
+                        )
+                    ],
+                },
+                "tool_calls",
+            ),
+        ),
+        (
+            200,
+            _choice(
+                {"role": "assistant", "content": f"{top} is the first incident [incident:{top}]."}, "stop"
+            ),
+        ),
+    )
+    a = _ask(_with_groq_key(settings), "What failed?", mode="groq", http=api.http())
+    assert a.mode == "groq" and a.grounding.passed and a.revisions == 1
+    assert api.requests[1]["messages"][-1] == {
+        "role": "tool",
+        "tool_call_id": "c1",
+        "content": "Error: tool arguments must be a JSON object",
+    }
+    note = api.requests[2]["messages"][-1]
+    assert note["role"] == "user" and "incident:INC-0999" in note["content"] and "42" in note["content"]
+
+
+def test_groq_errors_and_missing_key_fall_back_to_offline(stored):
+    settings, _ = stored
+    msg = "Rate limit reached for model `m` in organization `org_01abc` service tier `on_demand`"
+    api = FakeGroq((429, {"error": {"message": msg, "type": "tokens"}}))
+    a = _ask(_with_groq_key(settings), "Give me a summary", mode="groq", http=api.http())
+    assert a.mode == "offline" and a.grounding.passed
+    assert a.fallback_reason.startswith(
+        "Groq advisor unavailable (AdvisorError: HTTP 429: Rate limit reached for model `m` service tier"
+    )
+    assert "org_01abc" not in a.fallback_reason
+    b = _ask(settings, "Give me a summary", mode="groq")
+    assert b.mode == "offline" and "No Groq API key" in b.fallback_reason
+
+
+def test_status_reports_groq_as_default_when_only_groq_is_configured(stored):
+    from logpulse.advisor.service import status
+
+    st = status(_with_groq_key(stored[0]))
+    assert st.groq_configured and not st.claude_configured and st.default_mode == "groq"
+    assert st.groq_model == "openai/gpt-oss-120b"
+
+
+def test_groq_waits_out_a_short_rate_limit_and_gives_up_on_a_long_one(stored):
+    from logpulse.advisor.agent import run_provider
+    from logpulse.advisor.openai_compat import OpenAICompatProvider
+    from logpulse.advisor.tools import Toolbox
+
+    settings, top = stored
+    limited = {"error": {"message": "Rate limit reached"}}
+    answer = _choice(
+        {"role": "assistant", "content": "I can't answer that from the stored results: no CPU data."}, "stop"
+    )
+    slept: list[float] = []
+    with db.session(settings.db_path, read_only=True) as con:
+        api = FakeGroq((429, limited, {"retry-after": "2"}), (200, answer))
+        p = OpenAICompatProvider(api.http(), "https://x/v1", "k", "m", "openstack", sleep=slept.append)
+        run = run_provider(p, Toolbox(con, "openstack"), "CPU?", 4)
+        assert run.text.startswith("I can't answer") and slept == [2.5] and len(api.requests) == 2
+
+        api = FakeGroq((429, limited, {"retry-after": "120"}))
+        p = OpenAICompatProvider(api.http(), "https://x/v1", "k", "m", "openstack", sleep=slept.append)
+        with pytest.raises(Exception, match="HTTP 429"):
+            run_provider(p, Toolbox(con, "openstack"), "CPU?", 4)
+        assert slept == [2.5] and len(api.requests) == 1
+
+
+def test_groq_text_is_normalised_to_ascii_dates_and_citation_brackets():
+    from logpulse.advisor.openai_compat import normalise
+
+    assert normalise("from 2017‑05‑14 【incident:INC-0003】") == "from 2017-05-14 [incident:INC-0003]"

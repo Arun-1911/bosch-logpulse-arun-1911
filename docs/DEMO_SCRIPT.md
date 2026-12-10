@@ -61,7 +61,7 @@ Say: "The advisor has 8 read-only tools over the stored results. It can't see la
 ## 8. Close: agents and reproducibility (1 min)
 - Open **Agents**. The pipeline runs as a LangGraph graph: a supervisor sends each dataset through five analysis agents, then to the evaluator, the only agent that reads labels. Each card shows that agent's last result. Say: "The agents run the same stage code as the CLI; LangGraph handles the routing, stops on a failure and records the run."
 - A fresh clone and `scripts\setup.ps1` rebuild every result from the raw logs (checked on a clean clone on 2026-12-08, 27 minutes on the first run, before the BGL rack agents and time-to-clear were added; `frontend/e2e/demo.spec.ts` checks the current numbers on the real data).
-- 269 backend tests, 50 frontend tests and 41 browser tests; CI runs them on every push (the demo rehearsal needs the real data, so CI skips it).
+- 273 backend tests, 51 frontend tests and 41 browser tests; CI runs them on every push (the demo rehearsal needs the real data, so CI skips it).
 - The full results with intervals are in [FINAL_EVALUATION.md](FINAL_EVALUATION.md); the limits are in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## If something goes wrong

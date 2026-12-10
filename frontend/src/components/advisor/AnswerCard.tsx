@@ -62,12 +62,12 @@ function Chip({
   }
   const href = citationHref(citation, ds);
   const cls =
-    "mx-0.5 inline-block rounded bg-sky-50 px-1 text-[11px] text-sky-800 ring-1 ring-sky-200";
+    "mx-0.5 inline-block rounded bg-neutral-100 px-1 font-mono text-[10.5px] text-neutral-700 ring-1 ring-neutral-200 hover:ring-brand-600";
   const text = `${citation.kind} ${shortRef(citation.ref)}`;
   return href ? (
     <Link
       to={href}
-      className={`${cls} hover:bg-sky-100`}
+      className={`${cls} hover:bg-brand-100`}
       title={citation.label}
       data-testid="citation"
     >
@@ -93,18 +93,27 @@ function Line({
   let last = 0;
   for (const m of text.matchAll(CITE_RE)) {
     const idx = m.index ?? 0;
-    if (idx > last) parts.push(text.slice(last, idx));
+    if (idx > last) parts.push(...bold(text.slice(last, idx), idx));
     const id = `${m[1]}:${m[2]}`;
     parts.push(
       <Chip key={`${id}-${idx}`} id={id} citation={cites.get(id)} ds={ds} />,
     );
     last = idx + m[0].length;
   }
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < text.length) parts.push(...bold(text.slice(last), last));
   return <>{parts}</>;
 }
 
-/** Answer text: lines starting with "- " become list items; citation markers become chips. */
+/** Plain text with **bold** spans (some models emphasise despite the prompt). */
+function bold(text: string, key: number): React.ReactNode[] {
+  return text
+    .split(/\*\*(.+?)\*\*/g)
+    .map((t, i) =>
+      i % 2 ? <strong key={`b-${key}-${i}`}>{t}</strong> : t,
+    );
+}
+
+/** Answer text: lines starting with "- ", "• " or "* " become list items; citation markers become chips. */
 export function AnswerText({ answer }: { answer: AdvisorAnswer }) {
   const cites = new Map(answer.citations.map((c) => [c.id, c]));
   const blocks: React.ReactNode[] = [];
@@ -126,8 +135,9 @@ export function AnswerText({ answer }: { answer: AdvisorAnswer }) {
   for (const raw of answer.answer.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
-    if (line.startsWith("- ")) {
-      items.push(line.slice(2));
+    const bullet = /^(?:- |• |\* )/.exec(line);
+    if (bullet) {
+      items.push(line.slice(bullet[0].length));
       continue;
     }
     flush();
@@ -139,7 +149,7 @@ export function AnswerText({ answer }: { answer: AdvisorAnswer }) {
   }
   flush();
   return (
-    <div className="space-y-2 text-sm leading-relaxed text-slate-800">
+    <div className="space-y-2 text-sm leading-relaxed text-neutral-800">
       {blocks}
     </div>
   );
@@ -172,15 +182,15 @@ export function AnswerCard({ answer }: { answer: AdvisorAnswer }) {
   const g = answer.grounding;
   return (
     <article
-      className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+      className="rounded-xl border border-line bg-white p-4"
       data-testid="answer"
     >
-      <p className="text-sm font-medium text-slate-900">{answer.question}</p>
-      <div className="mt-1 mb-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+      <p className="text-sm font-medium text-ink">{answer.question}</p>
+      <div className="mt-1 mb-3 flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
         <span>
-          {answer.mode === "claude"
-            ? `Claude (${answer.model})`
-            : "Offline advisor"}
+          {answer.mode === "offline"
+            ? "Offline advisor"
+            : `${answer.mode === "claude" ? "Claude" : "Groq"} (${answer.model})`}
         </span>
         <GroundingBadge answer={answer} />
         {answer.revisions > 0 && (
@@ -191,7 +201,7 @@ export function AnswerCard({ answer }: { answer: AdvisorAnswer }) {
           </span>
         )}
         {answer.refused && (
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 ring-1 ring-slate-200">
+          <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-700 ring-1 ring-neutral-200">
             declined: not in the stored results
           </span>
         )}
@@ -220,20 +230,20 @@ export function AnswerCard({ answer }: { answer: AdvisorAnswer }) {
           {g.uncited && <li>The answer cites nothing.</li>}
         </ul>
       )}
-      <details className="mt-3 text-xs text-slate-600">
-        <summary className="cursor-pointer text-sky-700">
+      <details className="mt-3 text-xs text-neutral-600">
+        <summary className="cursor-pointer font-medium text-ink hover:text-brand-700">
           Sources ({answer.citations.length}) and tools (
           {answer.tool_calls.length})
         </summary>
         <ul className="mt-1 space-y-0.5">
           {answer.citations.map((c) => (
             <li key={c.id} className="break-all">
-              <span className="text-slate-400">{c.id}</span> {c.label}{" "}
-              <span className="text-slate-400">(from {c.tool})</span>
+              <span className="text-neutral-400">{c.id}</span> {c.label}{" "}
+              <span className="text-neutral-400">(from {c.tool})</span>
             </li>
           ))}
         </ul>
-        <ul className="mt-2 space-y-0.5 border-t border-slate-100 pt-2">
+        <ul className="mt-2 space-y-0.5 border-t border-neutral-100 pt-2">
           {answer.tool_calls.map((t, i) => (
             <li key={i} className="break-all">
               <code>

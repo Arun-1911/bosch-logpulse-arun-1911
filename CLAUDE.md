@@ -28,7 +28,7 @@ LogPulse: predictive incident intelligence from historical logs. It is an indepe
   - `recovery/`: expected time to clear per incident from earlier incidents of the same kind (`estimate.py` pure, past-only; `config.py` hashed). Computed by `rca`, scored by `evaluate-rca` (`evaluation/recovery.py`, against measured durations, no labels)
   - `recommend/`: declared playbook (`playbook.py`, hashed; record wording changes in `REVISIONS`) and evidence-citing recommendations
   - `agents/`: the pipeline as a LangGraph graph (`graph.py`: inspector, supervisor, analysis agents in `specs.py`, evaluator in `evaluator.py`, the only agents file that may import `logpulse.evaluation`). Agents wrap the stages unchanged; no LLM here
-  - `advisor/`: read-only tools bound to one dataset (`tools.py`), Claude advisor as a LangGraph graph with one grounding repair (`agent.py`), deterministic offline mode (`offline.py`), grounding check on every answer (`grounding.py`). Never reads `ground_truth`
+  - `advisor/`: read-only tools bound to one dataset (`tools.py`), model advisor as a LangGraph graph with one grounding repair (`agent.py`: shared graph, `ClaudeProvider`; `openai_compat.py`: Groq or any OpenAI-compatible API over httpx), deterministic offline mode (`offline.py`), grounding check on every answer (`grounding.py`). Never reads `ground_truth`
   - `evaluation/`: the only code that reads `ground_truth` or annotation files (template accuracy, detection P1/P2, incident precision and coverage, forecast precision/recall/lift/lead)
   - `storage/db.py`: DuckDB schema, versioned; derived tables are cleared on re-ingest
   - `api/`: FastAPI with read-only DB access

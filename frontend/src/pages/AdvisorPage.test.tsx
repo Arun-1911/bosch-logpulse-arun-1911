@@ -17,7 +17,9 @@ const dataset = {
 };
 const status = {
   claude_configured: false,
+  groq_configured: false,
   model: "claude-opus-5-5",
+  groq_model: "openai/gpt-oss-120b",
   default_mode: "offline",
   tools: [{ name: "get_incident", description: "d" }],
   notes: [],
@@ -87,7 +89,7 @@ const flagged = {
   trace: ["claude", "tools", "claude", "check", "repair", "claude", "check"],
 };
 
-function mockApi(answer: unknown = grounded) {
+function mockApi(answer: unknown = grounded, st: unknown = status) {
   return vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
@@ -95,7 +97,7 @@ function mockApi(answer: unknown = grounded) {
       let body: unknown = { detail: "no route" };
       let code = 404;
       if (url === "/api/datasets") [code, body] = [200, [dataset]];
-      else if (url.endsWith("/advisor/status")) [code, body] = [200, status];
+      else if (url.endsWith("/advisor/status")) [code, body] = [200, st];
       else if (url.endsWith("/advisor/ask") && init?.method === "POST")
         [code, body] = [200, answer];
       return new Response(JSON.stringify(body), {
@@ -125,7 +127,7 @@ describe("AdvisorPage", () => {
     const spy = mockApi();
     renderAt("/advisor");
     expect(await screen.findByTestId("advisor-status")).toHaveTextContent(
-      "Claude API not configured",
+      "No model API configured",
     );
     fireEvent.change(screen.getByLabelText("Question"), {
       target: { value: "Why did INC-0003 happen?" },
@@ -174,6 +176,24 @@ describe("AdvisorPage", () => {
     expect(within(card).getByTestId("revisions")).toHaveTextContent(
       "rewritten once after failing the check",
     );
+  });
+
+  it("names Groq when it is the configured model and labels its answers", async () => {
+    mockApi(
+      { ...grounded, mode: "groq", model: "openai/gpt-oss-120b", fallback_reason: null },
+      { ...status, groq_configured: true, default_mode: "groq" },
+    );
+    renderAt("/advisor");
+    expect(await screen.findByTestId("advisor-status")).toHaveTextContent(
+      "Groq advisor available (openai/gpt-oss-120b)",
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Give me a summary" }),
+    );
+    const card = await screen.findByTestId("answer");
+    expect(
+      within(card).getByText("Groq (openai/gpt-oss-120b)"),
+    ).toBeInTheDocument();
   });
 
   it("says nothing about rewriting when the first answer passed", async () => {
